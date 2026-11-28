@@ -65,7 +65,7 @@ namespace SceneUtil
 
         static Result project(const std::vector<osg::Vec3d>& positions, const std::vector<Triangle>& triangles,
             const osg::Vec3d& contact, osg::Vec3d outward, osg::Vec3d tangent, double width, double height,
-            double depth = 4.0, double maxDistance = 16.0)
+            double depth = 4.0, double maxDistance = 16.0, bool sharedFrame = false)
         {
             Result out;
             const auto finite = [](const osg::Vec3d& v) {
@@ -106,7 +106,12 @@ namespace SceneUtil
             }
             if (seed == triangles.size() || out.distance > maxDistance)
                 return out;
-            if (out.normal * outward < 0)
+            if (sharedFrame)
+            {
+                out.point = contact;
+                out.normal = outward;
+            }
+            else if (out.normal * outward < 0)
                 out.normal = -out.normal;
             tangent -= out.normal * (tangent * out.normal);
             if (tangent.normalize() < 1e-9)

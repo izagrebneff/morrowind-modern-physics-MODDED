@@ -1976,8 +1976,8 @@ namespace MWRender
         auto& sequence = mMagicMarkSequence[type];
         elapsed += std::max(dt, 0.f);
         accumulated += damage;
-        // Instant effects always mark; sustained effects mark immediately and then every 0.20 simulation seconds.
-        if (sequence != 0 && dt > 0.f && elapsed < .20f && accumulated < 4.f) return;
+        // A sustained spell leaves occasional marks, not one for every simulation frame.
+        if (sequence != 0 && dt > 0.f && elapsed < 1.0f) return;
         elapsed = 0.f;
         const bool strong = accumulated >= 8.f;
         accumulated = 0.f;
@@ -1986,15 +1986,36 @@ namespace MWRender
         if (side.normalize() < .001f) side.set(1,0,0);
         const auto* base = mPtr.getRefData().getBaseNode();
         if (!base) return;
-        const auto bounds = mObjectRoot->getBound();
-        const float radius = std::clamp(bounds.radius(), 8.f, 65.f);
-        const auto center = bounds.center() * osg::computeLocalToWorld(mObjectRoot->getParentalNodePaths().empty()
-            ? osg::NodePath{} : mObjectRoot->getParentalNodePaths().front());
         const unsigned n = sequence++;
-        // Spread successive sustained marks vertically and laterally across the exposed model.
-        const float vertical = static_cast<float>(static_cast<int>(n % 3)-1) * radius * .28f;
-        const float lateral = static_cast<float>(static_cast<int>((n/3)%3)-1) * radius * .22f;
-        osg::Vec3f contact = center + direction * (radius*.35f) + side*lateral + osg::Vec3f(0,0,vertical);
+        // Actual world-space skeleton landmarks: chest first, then head, shoulders and hips.
+        // Avoid transforming the root's bounding sphere twice (its center is not a world-space hit point).
+        static constexpr std::string_view landmarks[] = {
+            "Bip01 Spine1", "Bip01 Head", "Bip01 L UpperArm", "Bip01 Spine1",
+            "Bip01 R UpperArm", "Bip01 Pelvis", "Bip01 Head", "Bip01 L Thigh", "Bip01 R Thigh"
+        };
+        osg::Vec3f center;
+        float offset = 8.f;
+        if (const auto bone = getBoneWorldMatrix(landmarks[n % std::size(landmarks)]))
+            center = bone->getTrans();
+        else
+        {
+            // Creatures without humanoid bones: derive center from actual posed mesh in world space.
+            std::vector<Surface> surfaces;
+            SurfacesVisitor visitor(surfaces, 0, {});
+            visitor.collect(mObjectRoot.get());
+            osg::BoundingBox bounds;
+            const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
+            for (const auto& surface : surfaces)
+                if (const auto geometry = posed(surface, bones))
+                    if (const auto* vertices = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray()))
+                        for (const auto& vertex : *vertices) bounds.expandBy(vertex);
+            if (!bounds.valid()) return;
+            center = bounds.center();
+            constexpr float heights[] = {.65f,.85f,.50f,.65f,.35f,.75f};
+            center.z() = bounds.zMin() + (bounds.zMax()-bounds.zMin()) * heights[n % std::size(heights)];
+            offset = std::clamp((bounds.xMax()-bounds.xMin()+bounds.yMax()-bounds.yMin())*.12f, 3.f, 18.f);
+        }
+        const osg::Vec3f contact = center + direction * offset;
         projectMeleeBlood(contact, direction, "magic", strong, type);
     }
 
@@ -2027,10 +2048,11 @@ namespace MWRender
             const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
             SceneUtil::DecalProjector::Result best;
             Surface* selected = nullptr;
+            std::vector<std::pair<Surface*, std::vector<osg::Vec3d>>> snapshots;
             auto tangent = osg::Vec3d(0, 0, 1) ^ osg::Vec3d(outward);
             if (kind == "chop")
                 tangent = osg::Vec3d(0, 0, 1);
-            const double size = (magicType >= 0 ? 48. : kind == "slash" || kind == "chop" ? 15. : 24.) * (power ? 1.35 : 1.);
+            const double size = (magicType >= 0 ? 27. : kind == "slash" || kind == "chop" ? 15. : 24.) * (power ? 1.20 + (magicType < 0 ? .15 : 0.) : 1.);
             for (auto& surface : surfaces)
             {
                 const auto geometry = posed(surface, bones);
@@ -2045,6 +2067,7 @@ namespace MWRender
                     best = std::move(projection);
                     selected = &surface;
                 }
+                snapshots.emplace_back(&surface, std::move(world));
             }
             if (!selected)
             {
@@ -2059,16 +2082,33 @@ namespace MWRender
                 : std::uniform_int_distribution<unsigned>(0,19)(rng);
             const std::string color = magicType >= 0 ? magicColors[magicType] : mPtr.getRefData().mMeleeBloodTexture;
             if (!getMeleeBloodTexture(style)) return false;
-            std::ostringstream saved;
-            saved.imbue(std::locale::classic());
-            saved << std::setprecision(std::numeric_limits<float>::max_digits10)
-                << selected->part << ' ' << selected->ordinal << ' ' << selected->fingerprint << ' '
-                << style << ' ' << std::quoted(color) << ' ' << best.vertices.size();
-            for (const auto& v : best.vertices)
-                saved << ' ' << v.indices[0] << ' ' << v.indices[1] << ' ' << v.indices[2]
-                    << ' ' << v.weights.x() << ' ' << v.weights.y() << ' ' << v.weights.z()
-                    << ' ' << v.uv.x() << ' ' << v.uv.y();
-            records.push_back(saved.str());
+            const auto save = [&](const Surface& surface, const SceneUtil::DecalProjector::Result& projection) {
+                if (projection.vertices.empty()) return;
+                std::ostringstream saved;
+                saved.imbue(std::locale::classic());
+                saved << std::setprecision(std::numeric_limits<float>::max_digits10)
+                    << surface.part << ' ' << surface.ordinal << ' ' << surface.fingerprint << ' '
+                    << style << ' ' << std::quoted(color) << ' ' << projection.vertices.size();
+                for (const auto& v : projection.vertices)
+                    saved << ' ' << v.indices[0] << ' ' << v.indices[1] << ' ' << v.indices[2]
+                        << ' ' << v.weights.x() << ' ' << v.weights.y() << ' ' << v.weights.z()
+                        << ' ' << v.uv.x() << ' ' << v.uv.y();
+                records.push_back(saved.str());
+            };
+            // One texture, one world-space projection frame for every intersected body mesh.
+            // The initial hit remains unchanged; only neighboring geometry receives continuation UVs.
+            unsigned fragments = 0;
+            for (const auto& [surface, world] : snapshots)
+            {
+                if (surface == selected) continue;
+                auto continuation = SceneUtil::DecalProjector::project(world, surface->triangles,
+                    best.point, best.normal, tangent, size, size, magicType >= 0 ? 7. : 4., size*.72, true);
+                if (continuation.vertices.empty()) continue;
+                save(*surface, continuation);
+                ++fragments;
+            }
+            save(*selected, best);
+            Log(Debug::Info) << "[MeleeBlood] Shared projection fragments=" << fragments+1;
             // Keep independent budgets for physical and magical records, using the same save subrecord.
             const auto isMagic = [](const std::string& record) {
                 std::istringstream stream(record);
