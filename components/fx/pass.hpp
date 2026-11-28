@@ -10,6 +10,7 @@
 #include <osg/BlendEquation>
 #include <osg/BlendFunc>
 #include <osg/Shader>
+#include <osg/Program>
 #include <osg/Vec4f>
 #include <osg/ref_ptr>
 
@@ -53,11 +54,13 @@ namespace Fx
         std::string getName() const { return mName; }
 
         void dirty();
+        osg::Program* getPreparedProgram(const std::string& name) const;
 
     private:
         std::string getPassHeader(Technique& technique, std::string_view preamble, bool fragOut = false);
 
         bool mCompiled;
+        mutable osg::ref_ptr<osg::Program> mPreparedProgram;
 
         osg::ref_ptr<osg::Shader> mVertex;
         osg::ref_ptr<osg::Shader> mFragment;

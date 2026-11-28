@@ -218,6 +218,13 @@ namespace MWRender
         void createObjectsForFrame(size_t frameId);
 
         void dirtyTechniques(bool dirtyAttachments = false);
+        bool mChainChangePending = false;
+        bool mChainAttachmentsPending = false;
+        void queueChainChange(bool attachments = false)
+        {
+            mChainChangePending = true;
+            mChainAttachmentsPending |= attachments;
+        }
 
         void update(size_t frameId);
 

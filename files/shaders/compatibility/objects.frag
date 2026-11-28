@@ -1,4 +1,7 @@
 #version 120
+#if @meleeBloodMaterial
+#extension GL_EXT_texture_array : require
+#endif
 
 #pragma import_defines(FORCE_OPAQUE, DISTORTION)
 
@@ -121,17 +124,10 @@ uniform vec4 meleeBloodU[12];
 uniform vec4 meleeBloodV[12];
 uniform vec4 meleeBloodPlane[12];
 uniform vec4 meleeBloodColorStyle[12];
-uniform sampler2D meleeBloodTex0;
-uniform sampler2D meleeBloodTex1;
-uniform sampler2D meleeBloodTex2;
-uniform sampler2D meleeBloodTex3;
-
+uniform sampler2DArray meleeBloodAtlas;
 vec4 sampleMeleeBlood(vec2 uv, float style)
 {
-    if (style < 0.5) return texture2D(meleeBloodTex0, uv);
-    if (style < 1.5) return texture2D(meleeBloodTex1, uv);
-    if (style < 2.5) return texture2D(meleeBloodTex2, uv);
-    return texture2D(meleeBloodTex3, uv);
+    return texture2DArray(meleeBloodAtlas, vec3(uv, style));
 }
 
 vec3 applyMeleeBlood(vec3 base)

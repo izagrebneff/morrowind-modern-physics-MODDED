@@ -10,6 +10,8 @@
 #include <osg/PolygonOffset>
 #include <osg/TexMat>
 #include <osg/Texture2D>
+#include <osg/Texture2DArray>
+#include <random>
 #include <osg/Uniform>
 #include <osgUtil/IncrementalCompileOperation>
 #include "npcanimation.hpp"
@@ -1657,7 +1659,7 @@ namespace MWRender
         {
             const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray());
             if (!vertices || color == "none" || color == "tx_blood_energy.dds") return {};
-            float best = 0.f;
+            float best = std::numeric_limits<float>::infinity();
             std::optional<MaterialBloodWound> result;
             for (std::size_t i = 0; i + 2 < anchors.size(); i += 3)
             {
@@ -1676,7 +1678,10 @@ namespace MWRender
                 const osg::Vec3f e1 = p[1] - p[0], e2 = p[2] - p[0];
                 osg::Vec3f normal = e1 ^ e2;
                 const float area = normal.normalize();
-                if (!std::isfinite(area) || area <= std::max(best, 1e-5f)) continue;
+                if (!std::isfinite(area) || area <= 1e-5f) continue;
+                const auto center = (anchors[i].uv + anchors[i+1].uv + anchors[i+2].uv) / 3.f;
+                const float score = (center - osg::Vec2f(.5f,.5f)).length2();
+                if (score >= best) continue;
                 const osg::Vec2f du = anchors[i+1].uv - anchors[i].uv;
                 const osg::Vec2f dv = anchors[i+2].uv - anchors[i].uv;
                 if (std::abs(du.x()*dv.y() - du.y()*dv.x()) < 1e-7f) continue;
@@ -1692,7 +1697,7 @@ namespace MWRender
                 wound.v = osg::Vec4f(v, anchors[i].uv.y() - v*p[0]);
                 wound.plane = osg::Vec4f(normal/depth, -(normal*p[0])/depth);
                 wound.colorStyle = osg::Vec4f(meleeBloodPigment(color), static_cast<float>(style));
-                best = area;
+                best = score;
                 result = wound;
             }
             return result;
@@ -1747,30 +1752,51 @@ namespace MWRender
         }
     }
 
-    osg::Texture2D* Animation::getMeleeBloodTexture(unsigned style)
+    osg::Texture2DArray* Animation::getMeleeBloodTextureArray()
     {
-        constexpr const char* paths[] = {
+        // One shared texture array, not twenty textures per actor.
+        static osg::ref_ptr<osg::Texture2DArray> atlas;
+        if (atlas) return atlas.get();
+        osg::ref_ptr<osg::Texture2DArray> next = new osg::Texture2DArray;
+        next->setTextureSize(2048, 2048, 20);
+        next->setInternalFormat(GL_RGBA8);
+        next->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+        next->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+        next->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+        next->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+        constexpr const char* legacy[] = {
             "textures/brutal_dm/model_blood_slash.png",
             "textures/brutal_dm/model_blood_small.png",
             "textures/brutal_dm/model_blood_big.png",
             "textures/brutal_dm/model_blood_tiny.png"
         };
-        if (style >= 4) return nullptr;
-        auto& texture = mMeleeBloodTextures[style];
-        if (!texture)
+        for (unsigned i = 0; i < 20; ++i)
         {
-            const VFS::Path::Normalized path(paths[style]);
+            const std::string filename = "textures/brutal_dm/model_blood_" + std::to_string(i+1) + ".png";
+            VFS::Path::Normalized path(filename);
+            if (!mResourceSystem->getVFS()->exists(path))
+                path = VFS::Path::Normalized(legacy[i % 4]);
             if (!mResourceSystem->getVFS()->exists(path))
             {
-                Log(Debug::Warning) << "[MeleeBlood] Missing external texture: " << path.value();
+                Log(Debug::Warning) << "[MeleeBlood] Missing texture layer " << i+1;
                 return nullptr;
             }
-            texture = new osg::Texture2D(mResourceSystem->getImageManager()->getImage(path));
-            texture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
-            texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
-            mResourceSystem->getSceneManager()->applyFilterSettings(texture);
+            const auto image = mResourceSystem->getImageManager()->getImage(path);
+            if (!image) return nullptr;
+            osg::ref_ptr<osg::Image> layer = new osg::Image;
+            layer->allocateImage(2048, 2048, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+            for (int y = 0; y < 2048; ++y)
+                for (int x = 0; x < 2048; ++x)
+                {
+                    const auto color = image->getColor(osg::Vec2f((x+.5f)/2048.f, (y+.5f)/2048.f));
+                    auto* pixel = layer->data(x,y);
+                    for (unsigned ch = 0; ch < 4; ++ch)
+                        pixel[ch] = static_cast<unsigned char>(std::clamp(color[ch],0.f,1.f)*255.f+.5f);
+                }
+            next->setImage(i, layer);
         }
-        return texture.get();
+        atlas = next;
+        return atlas.get();
     }
 
     bool Animation::addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
@@ -1834,7 +1860,7 @@ namespace MWRender
                 std::size_t count;
                 std::string color;
                 if (!(in >> part >> ordinal >> fingerprint >> style >> std::quoted(color) >> count)
-                    || style >= 4 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
+                    || style >= 20 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
                 auto selected = std::find_if(surfaces.begin(), surfaces.end(), [&](const Surface& surface) {
                     return surface.part == part && surface.ordinal == ordinal && surface.fingerprint == fingerprint;
                 });
@@ -1847,7 +1873,7 @@ namespace MWRender
                         >> a.weights.x() >> a.weights.y() >> a.weights.z() >> a.uv.x() >> a.uv.y()))
                     { valid = false; break; }
                 }
-                if (!valid || !getMeleeBloodTexture(style)) continue;
+                if (!valid) continue;
                 auto wound = materialBloodWound(*selected, anchors, style, color);
                 if (!wound) continue;
                 wound->newest = recordIndex + 1 == records.size();
@@ -1857,7 +1883,9 @@ namespace MWRender
             }
             if (grouped.empty()) return false;
             auto& manager = mResourceSystem->getSceneManager()->getShaderManager();
-            const int firstUnit = manager.reserveGlobalTextureUnits(Shader::ShaderManager::Slot::MeleeBloodTextures, 4);
+            auto* atlas = getMeleeBloodTextureArray();
+            if (!atlas) return false;
+            const int firstUnit = manager.reserveGlobalTextureUnits(Shader::ShaderManager::Slot::MeleeBloodTextures, 1);
             for (auto& [surface, wounds] : grouped)
             {
                 const auto* program = bloodBaseProgram(*surface);
@@ -1896,14 +1924,8 @@ namespace MWRender
                 state->addUniform(plane, flags);
                 state->addUniform(colors, flags);
                 state->addUniform(new osg::Uniform("meleeBloodCount", static_cast<int>(wounds.size())), flags);
-                auto* fallback = getMeleeBloodTexture(static_cast<unsigned>(wounds.front().colorStyle.w()));
-                for (unsigned i = 0; i < 4; ++i)
-                {
-                    auto* texture = getMeleeBloodTexture(i);
-                    if (!texture) texture = fallback;
-                    state->setTextureAttributeAndModes(firstUnit + i, texture, flags);
-                    state->addUniform(new osg::Uniform(("meleeBloodTex" + std::to_string(i)).c_str(), firstUnit + static_cast<int>(i)), flags);
-                }
+                state->setTextureAttribute(firstUnit, atlas, flags);
+                state->addUniform(new osg::Uniform("meleeBloodAtlas", firstUnit), flags);
                 drawable->setStateSet(state);
                 mMeleeBloodMaterials.push_back({drawable, base, state});
                 for (const auto& wound : wounds) newestApplied |= wound.newest;
@@ -1973,7 +1995,8 @@ namespace MWRender
                 return false;
             }
             auto& records = mPtr.getRefData().mMeleeBloodRecords;
-            const unsigned style = kind == "slash" || kind == "chop" ? 0 : power ? 2 : 1;
+            static thread_local std::mt19937 rng(std::random_device{}());
+            const unsigned style = std::uniform_int_distribution<unsigned>(0, 19)(rng);
             std::ostringstream saved;
             saved.imbue(std::locale::classic());
             saved << std::setprecision(std::numeric_limits<float>::max_digits10)

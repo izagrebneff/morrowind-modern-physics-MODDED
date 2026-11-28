@@ -94,8 +94,11 @@ namespace SceneUtil
                 normals[i] = n;
                 const auto w = closestWeights(contact, a, b, c);
                 const auto p = a + (b - a) * w.y() + (c - a) * w.z();
-                const double distance = (p - contact).length();
-                if (distance < out.distance && std::abs(n * outward) > .15)
+                const auto displacement = p - contact;
+                const double axial = displacement * outward;
+                const double lateral = (displacement - outward * axial).length();
+                const double distance = std::abs(axial) + lateral * 4.0;
+                if (distance < out.distance && lateral <= 5.0 && std::abs(n * outward) > .15)
                 {
                     seed = i;
                     out.distance = distance;

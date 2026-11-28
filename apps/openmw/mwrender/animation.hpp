@@ -20,6 +20,7 @@
 
 #include <osg/BoundingBox>
 #include <osg/Texture2D>
+#include <osg/Texture2DArray>
 #include <osg/Drawable>
 #include <osg/observer_ptr>
 
@@ -238,8 +239,7 @@ namespace MWRender
         std::vector<MeleeBloodMaterial> mMeleeBloodMaterials;
         bool mMeleeBloodRestored = false;
         bool restoreMeleeBlood();
-        osg::Texture2D* getMeleeBloodTexture(unsigned style);
-        std::map<unsigned, osg::ref_ptr<osg::Texture2D>> mMeleeBloodTextures;
+        osg::Texture2DArray* getMeleeBloodTextureArray();
 
         MWWorld::Ptr mPtr;
 

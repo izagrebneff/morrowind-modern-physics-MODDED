@@ -447,7 +447,7 @@ namespace MWClass
         {
             const osg::Vec3f direction = MWMechanics::getDeathKnockDirection(
                 attacker, ptr, sourceType == MWMechanics::DamageSourceType::Melee, lethalSwingSide);
-            stats.setDeathKick(direction * std::clamp(120.f + health->second * 4.f, 140.f, 280.f));
+            stats.setDeathKick(direction * std::clamp(170.f + health->second * 4.f, 190.f, 360.f));
         }
     }
 

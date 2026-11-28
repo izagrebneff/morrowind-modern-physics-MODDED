@@ -415,6 +415,8 @@ namespace MWRender
         updateLiveReload();
 
         reloadIfRequired();
+        if (mChainChangePending)
+            dirtyTechniques(mChainAttachmentsPending);
 
         mCanvases[frameId]->setNodeMask(~0u);
         mCanvases[!frameId]->setNodeMask(0);
@@ -578,6 +580,9 @@ namespace MWRender
 
     void PostProcessor::dirtyTechniques(bool dirtyAttachments)
     {
+        dirtyAttachments |= mChainAttachmentsPending;
+        mChainChangePending = false;
+        mChainAttachmentsPending = false;
         size_t frameId = frame() % 2;
 
         mDirty = true;
@@ -689,8 +694,11 @@ namespace MWRender
                     {
                         subPass.mRenderTexture->setNumMipmapLevels(0);
                     }
-                    subPass.mRenderTexture->setTextureSize(w, h);
-                    subPass.mRenderTexture->dirtyTextureObject();
+                    if (subPass.mRenderTexture->getTextureWidth() != w || subPass.mRenderTexture->getTextureHeight() != h)
+                    {
+                        subPass.mRenderTexture->setTextureSize(w, h);
+                        subPass.mRenderTexture->dirtyTextureObject();
+                    }
 
                     subPass.mRenderTarget = new osg::FrameBufferObject;
                     subPass.mRenderTarget->setAttachment(osg::FrameBufferObject::BufferComponent::COLOR_BUFFER0,
@@ -750,12 +758,20 @@ namespace MWRender
         if (technique->getLocked() || (location.has_value() && location.value() < 0))
             return Status_Error;
 
+        const auto existing = std::find(mTechniques.begin(), mTechniques.end(), technique);
+        if (existing != mTechniques.end())
+        {
+            if (!location) return Status_Unchanged;
+            const auto oldIndex = static_cast<size_t>(std::distance(mTechniques.begin(), existing));
+            const auto desired = std::min(static_cast<size_t>(*location) + mInternalTechniques.size(), mTechniques.size() - 1);
+            if (oldIndex == desired) return Status_Unchanged;
+        }
         disableTechnique(technique, false);
 
         size_t pos = std::min(location.value_or(mTechniques.size()) + mInternalTechniques.size(), mTechniques.size());
 
         mTechniques.insert(mTechniques.begin() + pos, technique);
-        dirtyTechniques(Settings::ShaderManager::get().getMode() == Settings::ShaderManager::Mode::Debug);
+        queueChainChange(Settings::ShaderManager::get().getMode() == Settings::ShaderManager::Mode::Debug);
 
         return Status_Toggled;
     }
@@ -771,7 +787,7 @@ namespace MWRender
 
         mTechniques.erase(it);
         if (dirty)
-            dirtyTechniques();
+            queueChainChange();
 
         return Status_Toggled;
     }

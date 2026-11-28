@@ -182,7 +182,7 @@ namespace MWPhysics
                 const bool magic = actor.getClass().getCreatureStats(actor).hasMagicDeathKick();
                 // Retain a little horizontal locomotion for a physical hit, but never inherit
                 // upward movement from jumping. Magic translates the whole body much faster.
-                linear = direction * (magic ? strength : strength * 0.62f)
+                linear = direction * (magic || !humanoid ? strength : strength * 0.62f)
                     + btVector3(velocity.x(), velocity.y(), 0) * (magic ? 0.f : 0.18f);
                 linear.setZ(std::min(velocity.z(), 0.f) - 15.f);
                 const btScalar pitch = magic ? (humanoid ? 2.35f : 1.65f)
@@ -412,7 +412,7 @@ namespace MWPhysics
         for (size_t i = 0; i < chosen.size(); ++i)
             if (parentPart(chosen[i]) < 0 && bones[chosen[i]].mRadius > bones[chosen[root]].mRadius)
                 root = static_cast<int>(i);
-        const FatalImpact impact(actor, velocity, osg::Vec3f(), false);
+        const FatalImpact impact(actor, velocity, kick, false);
         const btVector3 pivot = ragdoll->mParts[static_cast<size_t>(root)]->mBody->getWorldTransform().getOrigin();
         for (const auto& part : ragdoll->mParts)
             impact.apply(*part->mBody, pivot);
@@ -428,8 +428,7 @@ namespace MWPhysics
         }
         ragdoll->mMainPartIndex = static_cast<size_t>(root);
         ragdoll->addJointFriction();
-        if (kick.length2() > 1.f)
-            ragdoll->strike(Misc::Convert::toOsg(pivot), kick * (ragdoll->getMass() * 0.62f));
+        // FatalImpact already applies the killing blow to every simulated body before registration.
 
         // Bind every original skinned bone to the nearest simulated ancestor.
         // Skipping tiny wing bones caused insect skins to stretch away from
