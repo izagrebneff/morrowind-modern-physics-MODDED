@@ -1381,8 +1381,33 @@ namespace MWMechanics
             else
             {
                 const bool wasDead = stats.isDead();
+                const float healthBefore = stats.getHealth().getCurrent();
                 applied |= applyActorMagicEffect(
                     target, caster, spellParams, effect, receivedMagicDamage, affectedHealth, recalculateMagicka);
+                const float healthLost = healthBefore - stats.getHealth().getCurrent();
+                if (!wasDead && healthLost > 0.f && receivedMagicDamage)
+                {
+                    int type = -1;
+                    if (effect.mEffectId == ESM::MagicEffect::FireDamage) type = 0;
+                    else if (effect.mEffectId == ESM::MagicEffect::FrostDamage) type = 1;
+                    else if (effect.mEffectId == ESM::MagicEffect::ShockDamage) type = 2;
+                    else if (effect.mEffectId == ESM::MagicEffect::Poison) type = 3;
+                    else if (effect.mEffectId == ESM::MagicEffect::DamageHealth) type = 4;
+                    if (type >= 0)
+                        if (auto* animation = world->getAnimation(target))
+                        {
+                            osg::Vec3f outward;
+                            if (!caster.isEmpty() && caster != target)
+                                outward = caster.getRefData().getPosition().asVec3() - target.getRefData().getPosition().asVec3();
+                            outward.z() = 0.f;
+                            if (outward.normalize() < .001f)
+                            {
+                                const float yaw = target.getRefData().getPosition().rot[2];
+                                outward.set(std::sin(yaw), std::cos(yaw), 0.f);
+                            }
+                            animation->addMagicDamageMark(type, healthLost, effect.mDuration == 0.f ? 0.f : dt, outward);
+                        }
+                }
                 if (!wasDead && stats.isDead() && target.getClass().isNpc() && target != getPlayer())
                 {
                     float duration = 5.f;

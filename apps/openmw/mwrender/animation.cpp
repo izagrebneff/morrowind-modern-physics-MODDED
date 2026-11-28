@@ -1645,6 +1645,11 @@ namespace MWRender
 
         osg::Vec3f meleeBloodPigment(std::string_view color)
         {
+            if (color == "magic_fire") return osg::Vec3f(.055f,.028f,.018f);
+            if (color == "magic_frost") return osg::Vec3f(.76f,.88f,.98f);
+            if (color == "magic_shock") return osg::Vec3f(.16f,.075f,.22f);
+            if (color == "magic_poison") return osg::Vec3f(.29f,.56f,.075f);
+            if (color == "magic_damage") return osg::Vec3f(.30f,.10f,.42f);
             if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f);
             if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f);
             if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f);
@@ -1754,7 +1759,7 @@ namespace MWRender
 
     osg::Texture2D* Animation::getMeleeBloodTexture(unsigned style)
     {
-        if (style >= 20) return nullptr;
+        if (style >= 35) return nullptr;
         static std::map<unsigned, osg::ref_ptr<osg::Texture2D>> textures;
         auto& texture = textures[style];
         if (!texture)
@@ -1765,8 +1770,12 @@ namespace MWRender
                 "textures/brutal_dm/model_blood_big.png",
                 "textures/brutal_dm/model_blood_tiny.png"
             };
-            VFS::Path::Normalized path("textures/brutal_dm/model_blood_" + std::to_string(style+1) + ".png");
-            if (!mResourceSystem->getVFS()->exists(path))
+            constexpr const char* magicNames[] = {"fire","frost","shock","poison","damage"};
+            const std::string filename = style < 20
+                ? "textures/brutal_dm/model_blood_" + std::to_string(style+1) + ".png"
+                : "textures/brutal_dm/magic_" + std::string(magicNames[(style-20)/3]) + "_" + std::to_string((style-20)%3+1) + ".png";
+            VFS::Path::Normalized path(filename);
+            if (style < 20 && !mResourceSystem->getVFS()->exists(path))
                 path = VFS::Path::Normalized(legacy[style % 4]);
             if (!mResourceSystem->getVFS()->exists(path))
             {
@@ -1845,7 +1854,7 @@ namespace MWRender
                 std::size_t count;
                 std::string color;
                 if (!(in >> part >> ordinal >> fingerprint >> style >> std::quoted(color) >> count)
-                    || style >= 20 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
+                    || style >= 35 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
                 auto selected = std::find_if(surfaces.begin(), surfaces.end(), [&](const Surface& surface) {
                     return surface.part == part && surface.ordinal == ordinal && surface.fingerprint == fingerprint;
                 });
@@ -1874,20 +1883,33 @@ namespace MWRender
                 // Four ordinary sampler2D bindings, exactly as in the working build.
                 // Keep a palette per drawable; all 20 files are eligible across hits and body parts.
                 std::vector<unsigned> palette;
+                const auto category = [](unsigned style) { return style < 20 ? 0u : 1u+(style-20)/3; };
                 for (auto it = wounds.rbegin(); it != wounds.rend(); ++it)
                 {
                     const unsigned style = static_cast<unsigned>(it->colorStyle.w());
-                    if (std::find(palette.begin(), palette.end(), style) == palette.end() && palette.size() < 4
-                        && getMeleeBloodTexture(style))
+                    if (palette.size() < 4 && getMeleeBloodTexture(style)
+                        && std::none_of(palette.begin(), palette.end(), [&](unsigned p) { return category(p)==category(style); }))
+                        palette.push_back(style);
+                }
+                for (auto it = wounds.rbegin(); it != wounds.rend() && palette.size() < 4; ++it)
+                {
+                    const unsigned style = static_cast<unsigned>(it->colorStyle.w());
+                    if (std::find(palette.begin(), palette.end(), style)==palette.end() && getMeleeBloodTexture(style))
                         palette.push_back(style);
                 }
                 if (palette.empty()) continue;
+                std::erase_if(wounds, [&](const MaterialBloodWound& wound) {
+                    const unsigned style = static_cast<unsigned>(wound.colorStyle.w());
+                    return std::none_of(palette.begin(), palette.end(), [&](unsigned p){return category(p)==category(style);});
+                });
+                if (wounds.empty()) continue;
                 for (auto& wound : wounds)
                 {
                     const unsigned style = static_cast<unsigned>(wound.colorStyle.w());
-                    const auto slot = std::find(palette.begin(), palette.end(), style);
-                    wound.colorStyle.w() = static_cast<float>(slot == palette.end() ? style % palette.size()
-                        : static_cast<std::size_t>(std::distance(palette.begin(), slot)));
+                    auto slot = std::find(palette.begin(), palette.end(), style);
+                    if (slot == palette.end())
+                        slot = std::find_if(palette.begin(), palette.end(), [&](unsigned p){return category(p)==category(style);});
+                    wound.colorStyle.w() = static_cast<float>(std::distance(palette.begin(), slot));
                 }
                 const auto* program = bloodBaseProgram(*surface);
                 if (!program)
@@ -1946,8 +1968,38 @@ namespace MWRender
         return newestApplied;
     }
 
+    void Animation::addMagicDamageMark(int type, float damage, float dt, const osg::Vec3f& outward)
+    {
+        if (type < 0 || type >= 5 || damage <= 0.f || !std::isfinite(damage) || !mObjectRoot) return;
+        auto& elapsed = mMagicMarkTime[type];
+        auto& accumulated = mMagicMarkDamage[type];
+        auto& sequence = mMagicMarkSequence[type];
+        elapsed += std::max(dt, 0.f);
+        accumulated += damage;
+        // Instant effects always mark; sustained effects mark immediately and then every 0.20 simulation seconds.
+        if (sequence != 0 && dt > 0.f && elapsed < .20f && accumulated < 4.f) return;
+        elapsed = 0.f;
+        const bool strong = accumulated >= 8.f;
+        accumulated = 0.f;
+        const auto direction = outward.length2() > .001f ? outward : osg::Vec3f(0,1,0);
+        osg::Vec3f side = osg::Vec3f(0,0,1) ^ direction;
+        if (side.normalize() < .001f) side.set(1,0,0);
+        const auto* base = mPtr.getRefData().getBaseNode();
+        if (!base) return;
+        const auto bounds = mObjectRoot->getBound();
+        const float radius = std::clamp(bounds.radius(), 8.f, 65.f);
+        const auto center = bounds.center() * osg::computeLocalToWorld(mObjectRoot->getParentalNodePaths().empty()
+            ? osg::NodePath{} : mObjectRoot->getParentalNodePaths().front());
+        const unsigned n = sequence++;
+        // Spread successive sustained marks vertically and laterally across the exposed model.
+        const float vertical = static_cast<float>(static_cast<int>(n % 3)-1) * radius * .28f;
+        const float lateral = static_cast<float>(static_cast<int>((n/3)%3)-1) * radius * .22f;
+        osg::Vec3f contact = center + direction * (radius*.35f) + side*lateral + osg::Vec3f(0,0,vertical);
+        projectMeleeBlood(contact, direction, "magic", strong, type);
+    }
+
     bool Animation::projectMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
-        std::string_view kind, bool power)
+        std::string_view kind, bool power, int magicType)
     {
         if (!mObjectRoot)
             return false;
@@ -1978,7 +2030,7 @@ namespace MWRender
             auto tangent = osg::Vec3d(0, 0, 1) ^ osg::Vec3d(outward);
             if (kind == "chop")
                 tangent = osg::Vec3d(0, 0, 1);
-            const double size = (kind == "slash" || kind == "chop" ? 15. : 24.) * (power ? 1.35 : 1.);
+            const double size = (magicType >= 0 ? 48. : kind == "slash" || kind == "chop" ? 15. : 24.) * (power ? 1.35 : 1.);
             for (auto& surface : surfaces)
             {
                 const auto geometry = posed(surface, bones);
@@ -1987,7 +2039,7 @@ namespace MWRender
                 if (!vertices) continue;
                 std::vector<osg::Vec3d> world(vertices->begin(), vertices->end());
                 auto projection = SceneUtil::DecalProjector::project(world, surface.triangles,
-                    osg::Vec3d(position), osg::Vec3d(outward), tangent, size, size);
+                    osg::Vec3d(position), osg::Vec3d(outward), tangent, size, size, magicType >= 0 ? 12. : 4., magicType >= 0 ? 65. : 16.);
                 if (!projection.vertices.empty() && projection.distance < best.distance)
                 {
                     best = std::move(projection);
@@ -2002,18 +2054,33 @@ namespace MWRender
             }
             auto& records = mPtr.getRefData().mMeleeBloodRecords;
             static thread_local std::mt19937 rng(std::random_device{}());
-            const unsigned style = std::uniform_int_distribution<unsigned>(0, 19)(rng);
+            constexpr const char* magicColors[] = {"magic_fire","magic_frost","magic_shock","magic_poison","magic_damage"};
+            const unsigned style = magicType >= 0 ? 20 + magicType*3 + std::uniform_int_distribution<unsigned>(0,2)(rng)
+                : std::uniform_int_distribution<unsigned>(0,19)(rng);
+            const std::string color = magicType >= 0 ? magicColors[magicType] : mPtr.getRefData().mMeleeBloodTexture;
+            if (!getMeleeBloodTexture(style)) return false;
             std::ostringstream saved;
             saved.imbue(std::locale::classic());
             saved << std::setprecision(std::numeric_limits<float>::max_digits10)
                 << selected->part << ' ' << selected->ordinal << ' ' << selected->fingerprint << ' '
-                << style << ' ' << std::quoted(mPtr.getRefData().mMeleeBloodTexture) << ' ' << best.vertices.size();
+                << style << ' ' << std::quoted(color) << ' ' << best.vertices.size();
             for (const auto& v : best.vertices)
                 saved << ' ' << v.indices[0] << ' ' << v.indices[1] << ' ' << v.indices[2]
                     << ' ' << v.weights.x() << ' ' << v.weights.y() << ' ' << v.weights.z()
                     << ' ' << v.uv.x() << ' ' << v.uv.y();
             records.push_back(saved.str());
-            while (records.size() > 24) records.erase(records.begin());
+            // Keep independent budgets for physical and magical records, using the same save subrecord.
+            const auto isMagic = [](const std::string& record) {
+                std::istringstream stream(record);
+                int part; unsigned ordinal, style; std::uint64_t fingerprint;
+                return (stream >> part >> ordinal >> fingerprint >> style) && style >= 20;
+            };
+            const bool magical = magicType >= 0;
+            while (std::count_if(records.begin(), records.end(), [&](const auto& r){return isMagic(r)==magical;}) > 24)
+            {
+                const auto oldest = std::find_if(records.begin(), records.end(), [&](const auto& r){return isMagic(r)==magical;});
+                records.erase(oldest);
+            }
             mPtr.getRefData().setChanged(true);
             return restoreMeleeBlood();
         }

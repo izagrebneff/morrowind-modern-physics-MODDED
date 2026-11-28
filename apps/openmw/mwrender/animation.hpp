@@ -25,6 +25,7 @@
 #include <osg/observer_ptr>
 
 #include <deque>
+#include <array>
 #include <map>
 #include <optional>
 #include <span>
@@ -499,7 +500,10 @@ namespace MWRender
         bool addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
             std::string_view kind, bool power);
         bool projectMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
-            std::string_view kind, bool power);
+            std::string_view kind, bool power, int magicType = -1);
+        void addMagicDamageMark(int type, float damage, float dt, const osg::Vec3f& outward);
+        std::array<float, 5> mMagicMarkTime{}, mMagicMarkDamage{};
+        std::array<unsigned, 5> mMagicMarkSequence{};
         void setBoneWorldMatrix(std::string_view bone, const osg::Matrixf& world);
         /// Stop every animation, leaving the bones as they are.
         void stopAllAnimations();
