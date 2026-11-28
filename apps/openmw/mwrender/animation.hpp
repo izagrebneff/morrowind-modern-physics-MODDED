@@ -239,7 +239,7 @@ namespace MWRender
         std::vector<MeleeBloodMaterial> mMeleeBloodMaterials;
         bool mMeleeBloodRestored = false;
         bool restoreMeleeBlood();
-        osg::Texture2DArray* getMeleeBloodTextureArray();
+        osg::Texture2D* getMeleeBloodTexture(unsigned style);
 
         MWWorld::Ptr mPtr;
 
