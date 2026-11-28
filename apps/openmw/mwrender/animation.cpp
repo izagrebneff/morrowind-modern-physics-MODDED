@@ -2936,8 +2936,7 @@ namespace MWRender
         if (shock) color.set(0.55f, 0.7f, 1.f, 1.f);
         if (effect.mId == ESM::MagicEffect::Poison) color.set(0.2f, 0.8f, 0.15f, 1.f);
         if (effect.mId == ESM::MagicEffect::AbsorbHealth) color.set(0.9f, 0.12f, 0.15f, 1.f);
-        if (frost)
-            addSpellCastGlow(color, duration);
+        // Frost damage is represented by local material wounds and particles, not a full-body glow.
         osg::Group* parent = mInsert.get();
         std::string_view bone;
         const auto& nodes = getNodeMap();
@@ -2947,17 +2946,20 @@ namespace MWRender
             parent = spine->second;
             bone = "bip01 spine1";
         }
-        osg::ref_ptr<SceneUtil::Light> light(new SceneUtil::Light);
-        light->setDiffuse(color);
-        light->setAmbient(osg::Vec4f(0, 0, 0, 1));
-        light->setSpecular(color);
-        const float radius = fire ? 180.f : 110.f;
-        SceneUtil::configureLight(light, radius, mPtr.isInCell() && mPtr.getCell()->getCell()->isExterior());
-        mDeathSpellLight = new SceneUtil::LightSource;
-        mDeathSpellLight->setNodeMask(Mask_Lighting);
-        mDeathSpellLight->setLight(light);
-        mDeathSpellLight->setRadius(radius * 3.f);
-        parent->addChild(mDeathSpellLight);
+        if (!frost)
+        {
+            osg::ref_ptr<SceneUtil::Light> light(new SceneUtil::Light);
+            light->setDiffuse(color);
+            light->setAmbient(osg::Vec4f(0, 0, 0, 1));
+            light->setSpecular(color);
+            const float radius = fire ? 180.f : 110.f;
+            SceneUtil::configureLight(light, radius, mPtr.isInCell() && mPtr.getCell()->getCell()->isExterior());
+            mDeathSpellLight = new SceneUtil::LightSource;
+            mDeathSpellLight->setNodeMask(Mask_Lighting);
+            mDeathSpellLight->setLight(light);
+            mDeathSpellLight->setRadius(radius * 3.f);
+            parent->addChild(mDeathSpellLight);
+        }
         if (!model.empty())
             addEffect(model, "corpse_death_vfx", true, bone, effect.mParticle.getOriginal());
     }
