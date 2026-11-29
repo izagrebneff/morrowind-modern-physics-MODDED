@@ -167,6 +167,10 @@ namespace MWMechanics
         bool mRagdoll = false; // the body is a ragdoll, which drives the bones
         bool mRagdollRestored = false; // tried to bring back how it lay (see restoreRagdoll)
         bool mDying = false; // in kill()
+        bool mCorpsePoolPlaced = false;
+        float mCorpsePoolSampleTime = 0.f;
+        float mCorpsePoolStillTime = 0.f;
+        osg::Vec3f mCorpsePoolPrevious;
         bool mResetIdleOnAttackEnd{ false };
 
         JumpingState mJumpState{ JumpState_None };

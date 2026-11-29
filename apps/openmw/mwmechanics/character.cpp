@@ -35,6 +35,7 @@
 #include <components/sceneutil/positionattitudetransform.hpp>
 
 #include "../mwrender/animation.hpp"
+#include "../mwrender/renderingmanager.hpp"
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -2511,6 +2512,36 @@ namespace MWMechanics
             if (mRagdoll || mAnimation != nullptr)
                 driveRagdoll();
 
+            // Sample the actual ragdoll position, not the original death location.
+            if (!isPlayer && !mCorpsePoolPlaced && mPtr.isInCell())
+            {
+                mCorpsePoolSampleTime += duration;
+                if (mCorpsePoolSampleTime >= 0.25f)
+                {
+                    osg::Vec3f center = mPtr.getRefData().getPosition().asVec3();
+                    const auto& pose = cls.getCreatureStats(mPtr).getRagdollPose();
+                    if (!pose.empty())
+                    {
+                        center = pose.front().second.getTrans();
+                        for (const auto& [bone, matrix] : pose)
+                            if (bone == "Bip01 Pelvis")
+                            {
+                                center = matrix.getTrans();
+                                break;
+                            }
+                    }
+                    if ((center - mCorpsePoolPrevious).length2() < 4.f)
+                        mCorpsePoolStillTime += mCorpsePoolSampleTime;
+                    else
+                        mCorpsePoolStillTime = 0.f;
+                    mCorpsePoolPrevious = center;
+                    mCorpsePoolSampleTime = 0.f;
+                    if (mCorpsePoolStillTime >= 3.f && (mRagdoll
+                            || cls.getCreatureStats(mPtr).isDeathAnimationFinished()))
+                        mCorpsePoolPlaced = world->getRenderingManager()->addCorpseBloodPool(mPtr, center);
+                }
+            }
+
             // initial start of death animation for actors that started the game as dead
             // not done in constructor since we need to give scripts a chance to set the mSkipAnim flag
             if (!mSkipAnim && mDeathState != CharState_None && mCurrentDeath.empty())
@@ -2906,6 +2937,9 @@ namespace MWMechanics
 
     void CharacterController::resurrect()
     {
+        mCorpsePoolPlaced = false;
+        mCorpsePoolSampleTime = 0.f;
+        mCorpsePoolStillTime = 0.f;
         if (mAnimation)
             mAnimation->clearDeathSpellEffect();
         if (mRagdoll)

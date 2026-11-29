@@ -1,6 +1,13 @@
 #include "renderingmanager.hpp"
 
 #include <cstdlib>
+#include <algorithm>
+#include <cmath>
+#include <osg/Geometry>
+#include <osg/Geode>
+#include <osg/BlendFunc>
+#include <osg/Material>
+#include <components/resource/scenemanager.hpp>
 
 #include <osg/Image>
 #include <osg/Texture>
@@ -611,8 +618,135 @@ namespace MWRender
             mTerrain->loadCell(store->getCell()->getGridX(), store->getCell()->getGridY());
         }
     }
+    bool RenderingManager::addCorpseBloodPool(const MWWorld::Ptr& actor, const osg::Vec3f& center)
+    {
+        if (actor.isEmpty() || !actor.isInCell())
+            return true;
+        const auto ref = actor.getCellRef().getRefNum();
+        const auto* cell = actor.getCell();
+        for (const auto& pool : mCorpsePools)
+            if (pool.cell == cell && pool.ref == ref)
+                return true;
+
+        // Match the existing melee decal / Diverse Blood exclusions and palette.
+        const auto& color = actor.getRefData().mMeleeBloodTexture;
+        if (color == "none" || color == "tx_blood_energy.dds")
+            return true;
+        std::string model(actor.getClass().getModel(actor).value());
+        std::string id = actor.getClass().isNpc() ? "" : actor.getCellRef().getRefId().serializeText();
+        for (auto* value : { &model, &id })
+            for (char& c : *value)
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        const auto slash = model.find_last_of("/\\");
+        if (slash != std::string::npos) model.erase(0, slash + 1);
+        for (const char* token : { "skeleton", "skel_", "skel-", "ghost", "specter", "spectre",
+                 "wraith", "apparition", "spirit", "atronach", "centurion", "automaton", "robot",
+                 "golem", "dwspecter", "dwe_", "dwemer", "atro_", "monarch_frost",
+                 "monarch_flame", "storm_tyrant", "ancestor_greater", "auroran", "morphoid" })
+            if (model.find(token) != std::string::npos || id.find(token) != std::string::npos)
+                return true;
+
+        const auto floor = castRay(center + osg::Vec3f(0, 0, 8), center - osg::Vec3f(0, 0, 110),
+            true, true, false);
+        if (!floor.mHit || floor.mHitNormalWorld.z() < .55f)
+            return false;
+        if (MWBase::Environment::get().getWorld()->isUnderwater(cell, floor.mHitPointWorld))
+            return true;
+
+        osg::Vec3f pigment(.30f, .012f, .009f);
+        if (color == "tx_blood_blue.dds") pigment.set(.09f,.24f,.78f);
+        else if (color == "tx_blood_green.dds") pigment.set(.12f,.62f,.08f);
+        else if (color == "tx_blood_gold.dds") pigment.set(.89f,.65f,.10f);
+        else if (color == "tx_blood_orange.dds") pigment.set(.88f,.24f,.025f);
+        else if (color == "tx_blood_white.dds") pigment.set(.88f,.88f,.88f);
+        else if (color == "tx_blood_dark.dds") pigment.set(.09f,.07f,.08f);
+
+        // A bounded, irregular, feathered mesh projected onto the floor.
+        // Reject steep edges and large height changes instead of floating over them.
+        const osg::Vec3f origin = floor.mHitPointWorld;
+        const float radius = 38.f * std::clamp(actor.getCellRef().getScale(), .5f, 2.f);
+        constexpr unsigned count = 24;
+        osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+        osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
+        osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
+        osg::ref_ptr<osg::DrawElementsUInt> indices = new osg::DrawElementsUInt(GL_TRIANGLES);
+        const auto add = [&](const osg::Vec3f& pos, float alpha) {
+            vertices->push_back(pos + osg::Vec3f(0,0,.7f));
+            colors->push_back(osg::Vec4f(pigment,alpha));
+            normals->push_back(floor.mHitNormalWorld);
+        };
+        add(origin,.90f);
+        bool valid[count]{};
+        for (unsigned i = 0; i < count; ++i)
+        {
+            const float angle = 6.2831853f * i / count;
+            const float phase = std::sin(origin.x()*.021f + origin.y()*.017f);
+            const float r = radius*(.84f + .13f*std::sin(angle*3.f+phase)
+                + .10f*std::cos(angle*7.f-phase));
+            const osg::Vec3f offset(std::cos(angle)*r,std::sin(angle)*r,0);
+            const auto edge = castRay(origin+offset+osg::Vec3f(0,0,20),
+                origin+offset-osg::Vec3f(0,0,24),true,true,false);
+            const auto inner = castRay(origin+offset*.74f+osg::Vec3f(0,0,20),
+                origin+offset*.74f-osg::Vec3f(0,0,24),true,true,false);
+            valid[i] = edge.mHit && inner.mHit && edge.mHitNormalWorld.z() > .55f
+                && inner.mHitNormalWorld.z() > .55f
+                && std::abs(edge.mHitPointWorld.z()-origin.z()) < 18.f
+                && std::abs(inner.mHitPointWorld.z()-origin.z()) < 18.f;
+            add(valid[i] ? inner.mHitPointWorld : origin,.84f);
+            add(valid[i] ? edge.mHitPointWorld : origin,0.f);
+        }
+        for (unsigned i=0;i<count;++i)
+        {
+            const unsigned j=(i+1)%count;
+            if (!valid[i] || !valid[j]) continue;
+            const unsigned a=1+2*i,b=1+2*j;
+            for (unsigned index : {0u,a,b,a,a+1,b+1,a,b+1,b})
+                indices->push_back(index);
+        }
+        if (indices->empty())
+            return false;
+        osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
+        geometry->setUseDisplayList(false);
+        geometry->setUseVertexBufferObjects(true);
+        geometry->setVertexArray(vertices);
+        geometry->setColorArray(colors, osg::Array::BIND_PER_VERTEX);
+        geometry->setNormalArray(normals, osg::Array::BIND_PER_VERTEX);
+        geometry->addPrimitiveSet(indices);
+        auto* state=geometry->getOrCreateStateSet();
+        state->setAttributeAndModes(new osg::BlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA),osg::StateAttribute::ON);
+        state->setMode(GL_BLEND,osg::StateAttribute::ON);
+        state->setAttributeAndModes(new SceneUtil::AutoDepth(osg::Depth::LEQUAL,0,1,false),osg::StateAttribute::ON);
+        osg::ref_ptr<osg::Material> material = new osg::Material;
+        material->setColorMode(osg::Material::AMBIENT_AND_DIFFUSE);
+        state->setAttributeAndModes(material,osg::StateAttribute::ON);
+        state->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
+        osg::ref_ptr<osg::Geode> geode = new osg::Geode;
+        geode->addDrawable(geometry);
+        osg::ref_ptr<osg::Group> node = new osg::Group;
+        node->setNodeMask(Mask_Effect);
+        node->addChild(geode);
+        mResourceSystem->getSceneManager()->recreateShaders(node);
+        mSceneRoot->addChild(node);
+        mCorpsePools.push_back({cell,ref,node});
+        if (mCorpsePools.size()>128)
+        {
+            mSceneRoot->removeChild(mCorpsePools.front().node);
+            mCorpsePools.pop_front();
+        }
+        return true;
+    }
+
     void RenderingManager::removeCell(const MWWorld::CellStore* store)
     {
+        for (auto it=mCorpsePools.begin();it!=mCorpsePools.end();)
+        {
+            if (it->cell==store)
+            {
+                mSceneRoot->removeChild(it->node);
+                it=mCorpsePools.erase(it);
+            }
+            else ++it;
+        }
         mPathgrid->removeCell(store);
         mActorsPaths->removeCell(store);
         mObjects->removeCell(store);
@@ -1137,6 +1271,9 @@ namespace MWRender
 
     void RenderingManager::notifyWorldSpaceChanged()
     {
+        for (const auto& pool : mCorpsePools)
+            mSceneRoot->removeChild(pool.node);
+        mCorpsePools.clear();
         mEffectManager->clear();
         mWater->clearRipples();
     }

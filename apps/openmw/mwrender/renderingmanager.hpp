@@ -152,6 +152,7 @@ namespace MWRender
 
         void addCell(const MWWorld::CellStore* store);
         void removeCell(const MWWorld::CellStore* store);
+        bool addCorpseBloodPool(const MWWorld::Ptr& actor, const osg::Vec3f& center);
 
         void enableTerrain(bool enable, ESM::RefId worldspace);
 
@@ -329,6 +330,13 @@ namespace MWRender
         osg::ref_ptr<IntersectionVisitorWithIgnoreList> mIntersectionVisitor;
 
         osg::ref_ptr<osgViewer::Viewer> mViewer;
+        struct CorpsePool
+        {
+            const MWWorld::CellStore* cell;
+            ESM::RefNum ref;
+            osg::ref_ptr<osg::Group> node;
+        };
+        std::deque<CorpsePool> mCorpsePools;
         osg::ref_ptr<osg::Group> mRootNode;
         osg::ref_ptr<SceneUtil::LightManager> mSceneRoot;
         Resource::ResourceSystem* mResourceSystem;
