@@ -661,7 +661,13 @@ namespace MWClass
         }
 
         if (othercls.getCreatureStats(victim).getKnockedDown())
+        {
             damage *= store.find("fCombatKODamageMult")->mValue.getFloat();
+            // Ground-finisher damage foundation: only a successful armed player melee hit on a living knocked-down NPC.
+            if (ptr == MWMechanics::getPlayer() && othercls.isNpc() && !weapon.isEmpty() && healthdmg
+                && damage > 0.f && !othercls.getCreatureStats(victim).isDead())
+                damage *= store.find("fCombatCriticalStrikeMult")->mValue.getFloat();
+        }
 
         // Apply "On hit" enchanted weapons
         MWMechanics::applyOnStrikeEnchantment(ptr, victim, weapon, hitPosition);
