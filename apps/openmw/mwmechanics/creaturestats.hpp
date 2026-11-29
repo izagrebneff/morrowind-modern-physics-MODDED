@@ -66,6 +66,7 @@ namespace MWMechanics
         bool mKnockdownOneFrame = false;
         bool mKnockdownOverOneFrame = false;
         bool mHitRecovery = false;
+        int mDirectionalHit = -1; // transient: front, back, left, right
         bool mBlock = false;
         osg::Vec3f mDeathKick; // how the killing blow throws the body
         bool mMagicDeathKick = false; // transient; use a whole-body launch for fatal spells
@@ -245,6 +246,8 @@ namespace MWMechanics
         bool getKnockedDownOverOneFrame() const;
         void setHitRecovery(bool value);
         bool getHitRecovery() const;
+        void setDirectionalHit(int value) { mDirectionalHit = value; }
+        int consumeDirectionalHit() { const int value = mDirectionalHit; mDirectionalHit = -1; return value; }
         void setBlock(bool value);
         bool getBlock() const;
 

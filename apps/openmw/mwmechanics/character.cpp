@@ -388,6 +388,7 @@ namespace MWMechanics
         auto& stats = charClass.getCreatureStats(mPtr);
         bool knockout = stats.getFatigue().getCurrent() < 0 || stats.getFatigue().getBase() == 0;
         bool recovery = stats.getHitRecovery();
+        const int directionalHit = stats.consumeDirectionalHit();
         bool knockdown = stats.getKnockedDown();
         bool block = stats.getBlock() && !knockout && !recovery && !knockdown;
         bool isSwimming = world->isSwimming(mPtr);
@@ -461,6 +462,15 @@ namespace MWMechanics
             mCurrentHit = chooseRandomGroup(mCurrentHit);
             if (mHitState == CharState_SwimHit && !mAnimation->hasAnimation(mCurrentHit))
                 mCurrentHit = chooseRandomGroup(hitStateToAnimGroup(CharState_Hit));
+        }
+
+        if (mHitState == CharState_Hit && mPtr != getPlayer() && charClass.isNpc()
+            && directionalHit >= 0 && directionalHit < 4)
+        {
+            static constexpr const char* groups[] = { "brutal_push_body_front", "brutal_push_body_back",
+                "brutal_push_body_left", "brutal_push_body_right" };
+            if (mAnimation->hasAnimation(groups[directionalHit]))
+                mCurrentHit = groups[directionalHit];
         }
 
         // Cancel upper body animations

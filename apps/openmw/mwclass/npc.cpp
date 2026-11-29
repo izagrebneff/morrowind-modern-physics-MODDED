@@ -4,6 +4,7 @@
 #include <MyGUI_UString.h>
 
 #include <format>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 
@@ -782,6 +783,22 @@ namespace MWClass
             auto& prng = MWBase::Environment::get().getWorld()->getPrng();
             if (Misc::Rng::roll0to99(prng) < chance)
                 MWBase::Environment::get().getDialogueManager()->say(ptr, ESM::RefId::stringRefId("hit"));
+        }
+
+        // Preserve the incoming direction until the controller selects the hit recovery clip.
+        stats.setDirectionalHit(-1);
+        if (!wasDead && !stats.isDead() && ptr != MWMechanics::getPlayer()
+            && sourceType == MWMechanics::DamageSourceType::Melee && hasDamage
+            && !attacker.isEmpty() && attacker.getClass().isActor())
+        {
+            const auto delta = attacker.getRefData().getPosition().asVec3()
+                - ptr.getRefData().getPosition().asVec3();
+            const float yaw = ptr.getRefData().getPosition().rot[2];
+            const float forward = delta.x()*std::sin(yaw) + delta.y()*std::cos(yaw);
+            const float right = delta.x()*std::cos(yaw) - delta.y()*std::sin(yaw);
+            if (std::abs(forward) + std::abs(right) > 0.001f)
+                stats.setDirectionalHit(std::abs(forward) >= std::abs(right)
+                    ? (forward >= 0.f ? 0 : 1) : (right >= 0.f ? 3 : 2));
         }
 
         if (hasHealthDamage && healthDamage > 0.0f)

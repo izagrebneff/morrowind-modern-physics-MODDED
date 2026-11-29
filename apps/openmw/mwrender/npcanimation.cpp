@@ -536,6 +536,10 @@ namespace MWRender
         if (isCustomModel)
             addAnimSource(smodel, smodel);
 
+        // Load only the standalone directional reactions, not Brutal's weapon or locomotion replacers.
+        if (!is1stPerson && !isWerewolf && mPtr != MWMechanics::getPlayer())
+            loadAdditionalAnimations(VFS::Path::NormalizedView("meshes/brutal_directional_hits.nif"), smodel);
+
         const bool customArgonianSwim = !is1stPerson && !isWerewolf && isBeast && mNpc->mRace.contains("argonian");
         if (customArgonianSwim)
             addAnimSource(Settings::models().mXargonianswimkna.get().value(), smodel);
