@@ -9,6 +9,7 @@
 #include <components/vfs/pathutil.hpp>
 
 #include <osg/ref_ptr>
+#include <osg/Array>
 
 #include <osgUtil/IncrementalCompileOperation>
 
@@ -335,6 +336,9 @@ namespace MWRender
             const MWWorld::CellStore* cell;
             ESM::RefNum ref;
             osg::ref_ptr<osg::Group> node;
+            osg::ref_ptr<osg::Vec2Array> uv;
+            osg::ref_ptr<osg::Vec2Array> finalUv;
+            float age = 0.f;
         };
         std::deque<CorpsePool> mCorpsePools;
         osg::ref_ptr<osg::Group> mRootNode;

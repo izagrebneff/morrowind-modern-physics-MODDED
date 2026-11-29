@@ -7,6 +7,8 @@
 #include <osg/Geode>
 #include <osg/BlendFunc>
 #include <osg/Material>
+#include <osg/Texture2D>
+#include <components/vfs/manager.hpp>
 #include <components/resource/scenemanager.hpp>
 
 #include <osg/Image>
@@ -653,13 +655,24 @@ namespace MWRender
         if (MWBase::Environment::get().getWorld()->isUnderwater(cell, floor.mHitPointWorld))
             return true;
 
-        osg::Vec3f pigment(.30f, .012f, .009f);
-        if (color == "tx_blood_blue.dds") pigment.set(.09f,.24f,.78f);
-        else if (color == "tx_blood_green.dds") pigment.set(.12f,.62f,.08f);
-        else if (color == "tx_blood_gold.dds") pigment.set(.89f,.65f,.10f);
-        else if (color == "tx_blood_orange.dds") pigment.set(.88f,.24f,.025f);
-        else if (color == "tx_blood_white.dds") pigment.set(.88f,.88f,.88f);
-        else if (color == "tx_blood_dark.dds") pigment.set(.09f,.07f,.08f);
+        std::string bloodType = "red";
+        if (color == "tx_blood_blue.dds") bloodType = "blue";
+        else if (color == "tx_blood_green.dds") bloodType = "green";
+        else if (color == "tx_blood_gold.dds") bloodType = "gold";
+        else if (color == "tx_blood_orange.dds") bloodType = "orange";
+        else if (color == "tx_blood_white.dds") bloodType = "white";
+        else if (color == "tx_blood_dark.dds") bloodType = "dark";
+        const VFS::Path::Normalized texturePath("textures/omw/corpse_pool_" + bloodType + ".tga");
+        if (!mResourceSystem->getVFS()->exists(texturePath))
+            return true;
+        osg::ref_ptr<osg::Texture2D> texture = new osg::Texture2D(
+            mResourceSystem->getImageManager()->getImage(texturePath));
+        texture->setName("diffuseMap");
+        texture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
+        texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
+        texture->setBorderColor(osg::Vec4(0,0,0,0));
+        texture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+        texture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
 
         // A bounded, irregular, feathered mesh projected onto the floor.
         // Reject steep edges and large height changes instead of floating over them.
@@ -668,11 +681,18 @@ namespace MWRender
         constexpr unsigned count = 24;
         osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
         osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
+        osg::ref_ptr<osg::Vec2Array> uv = new osg::Vec2Array;
+        osg::ref_ptr<osg::Vec2Array> finalUv = new osg::Vec2Array;
+        uv->setDataVariance(osg::Object::DYNAMIC);
         osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
         osg::ref_ptr<osg::DrawElementsUInt> indices = new osg::DrawElementsUInt(GL_TRIANGLES);
         const auto add = [&](const osg::Vec3f& pos, float alpha) {
             vertices->push_back(pos + osg::Vec3f(0,0,.7f));
-            colors->push_back(osg::Vec4f(pigment,alpha));
+            colors->push_back(osg::Vec4f(1.f,1.f,1.f,alpha));
+            const osg::Vec2f coord(.5f + (pos.x()-origin.x())/(2.f*radius),
+                .5f + (pos.y()-origin.y())/(2.f*radius));
+            finalUv->push_back(coord);
+            uv->push_back(osg::Vec2f(.5f,.5f) + (coord-osg::Vec2f(.5f,.5f)) / .24f);
             normals->push_back(floor.mHitNormalWorld);
         };
         add(origin,.90f);
@@ -710,6 +730,7 @@ namespace MWRender
         geometry->setUseVertexBufferObjects(true);
         geometry->setVertexArray(vertices);
         geometry->setColorArray(colors, osg::Array::BIND_PER_VERTEX);
+        geometry->setTexCoordArray(0, uv);
         geometry->setNormalArray(normals, osg::Array::BIND_PER_VERTEX);
         geometry->addPrimitiveSet(indices);
         auto* state=geometry->getOrCreateStateSet();
@@ -717,7 +738,10 @@ namespace MWRender
         state->setMode(GL_BLEND,osg::StateAttribute::ON);
         state->setAttributeAndModes(new SceneUtil::AutoDepth(osg::Depth::LEQUAL,0,1,false),osg::StateAttribute::ON);
         osg::ref_ptr<osg::Material> material = new osg::Material;
-        material->setColorMode(osg::Material::AMBIENT_AND_DIFFUSE);
+        material->setColorMode(osg::Material::OFF);
+        material->setAmbient(osg::Material::FRONT_AND_BACK, osg::Vec4(1,1,1,1));
+        material->setDiffuse(osg::Material::FRONT_AND_BACK, osg::Vec4(1,1,1,1));
+        state->setTextureAttributeAndModes(0,texture,osg::StateAttribute::ON);
         state->setAttributeAndModes(material,osg::StateAttribute::ON);
         state->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
         osg::ref_ptr<osg::Geode> geode = new osg::Geode;
@@ -727,7 +751,7 @@ namespace MWRender
         node->addChild(geode);
         mResourceSystem->getSceneManager()->recreateShaders(node);
         mSceneRoot->addChild(node);
-        mCorpsePools.push_back({cell,ref,node});
+        mCorpsePools.push_back({cell,ref,node,uv,finalUv,0.f});
         if (mCorpsePools.size()>128)
         {
             mSceneRoot->removeChild(mCorpsePools.front().node);
@@ -866,6 +890,17 @@ namespace MWRender
         mWater->update(dt, paused);
         if (!paused)
         {
+            for (auto& pool : mCorpsePools)
+            {
+                if (pool.age >= 7.f) continue;
+                pool.age = std::min(7.f, pool.age + std::max(0.f,dt));
+                const float t = pool.age / 7.f;
+                const float scale = .24f + .76f*t*t*(3.f-2.f*t);
+                const osg::Vec2f center(.5f,.5f);
+                for (std::size_t i=0;i<pool.uv->size();++i)
+                    (*pool.uv)[i] = center + ((*pool.finalUv)[i]-center)/scale;
+                pool.uv->dirty();
+            }
             mEffectManager->update(dt);
             mSky->update(dt);
 
