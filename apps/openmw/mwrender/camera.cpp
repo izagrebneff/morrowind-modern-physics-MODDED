@@ -1,6 +1,9 @@
 #include "camera.hpp"
 
 #include <osg/Camera>
+#include <algorithm>
+#include <components/esm/records.hpp>
+#include "../mwmechanics/creaturestats.hpp"
 
 #include <components/misc/mathutil.hpp>
 #include <components/sceneutil/nodecallback.hpp>
@@ -124,6 +127,16 @@ namespace MWRender
             osg::Vec3d recalculatedTrackedPosition = calculateTrackedPosition();
             pos = calculateFirstPersonPosition(recalculatedTrackedPosition);
         }
+        if (mMode == Mode::FirstPerson && mFirstPersonDeathElapsed > 0.f)
+        {
+            const float t = std::clamp(mFirstPersonDeathElapsed / 1.6f, 0.f, 1.f);
+            const float blend = t*t*(3.f-2.f*t);
+            pos.z() -= 90.f*blend;
+            osg::Quat fall(.9f*blend, osg::Vec3d(1,0,0));
+            osg::Quat tilt(.55f*blend, forward);
+            forward = fall*forward;
+            up = tilt*(fall*up);
+        }
         cam->setViewMatrixAsLookAt(pos, pos + forward, up);
         mViewMatrix = cam->getViewMatrix();
         mProjectionMatrix = cam->getProjectionMatrix();
@@ -141,6 +154,25 @@ namespace MWRender
         MWBase::WindowManager* wm = MWBase::Environment::get().getWindowManager();
         wm->showCrosshair(!wm->isGuiMode() && mShowCrosshair);
 
+        if (mMode == Mode::FirstPerson && !mTrackingPtr.isEmpty()
+            && mTrackingPtr.getClass().isActor()
+            && mTrackingPtr.getClass().getCreatureStats(mTrackingPtr).isDead())
+        {
+            if (!paused)
+            {
+                if (mFirstPersonDeathElapsed == 0.f)
+                {
+                    wm->activateHitOverlay();
+                    wm->fadeScreenOut(2.2f);
+                }
+                mFirstPersonDeathElapsed = std::min(3.f, mFirstPersonDeathElapsed + duration);
+            }
+        }
+        else if (mFirstPersonDeathElapsed > 0.f)
+        {
+            mFirstPersonDeathElapsed = 0.f;
+            wm->fadeScreenIn(.25f);
+        }
         if (!paused)
             updateFocalPointOffset(duration);
         updatePosition();

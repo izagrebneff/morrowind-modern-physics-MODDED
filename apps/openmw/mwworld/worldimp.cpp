@@ -529,7 +529,8 @@ namespace MWWorld
 
     void World::useDeathCamera()
     {
-        mRendering->getCamera()->setMode(MWRender::Camera::Mode::ThirdPerson);
+        if (!isFirstPerson())
+            mRendering->getCamera()->setMode(MWRender::Camera::Mode::ThirdPerson);
     }
 
     MWWorld::Player& World::getPlayer()

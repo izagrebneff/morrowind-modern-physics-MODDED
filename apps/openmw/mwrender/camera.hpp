@@ -137,6 +137,7 @@ namespace MWRender
 
         float mHeight;
         float mPitch, mYaw, mRoll;
+        float mFirstPersonDeathElapsed = 0.f;
         float mExtraPitch = 0, mExtraYaw = 0, mExtraRoll = 0;
         bool mLockPitch = false, mLockYaw = false;
         osg::Vec3d mPosition;

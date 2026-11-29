@@ -1088,6 +1088,32 @@ namespace MWMechanics
         }
 
         std::string_view action = evt.substr(groupname.size() + 2);
+        if (!mExecutionGroup.empty() && groupname == mExecutionGroup)
+        {
+            if (!mExecutionStruck && (action == "hit" || action == "swing" || action == "stab 1" || action == "stab1"))
+            {
+                mExecutionStruck = true;
+                const auto victim = mExecutionTarget;
+                if (!victim.isEmpty() && victim.isInCell() && victim.getClass().isActor())
+                {
+                    auto& targetStats = victim.getClass().getCreatureStats(victim);
+                    if (!targetStats.isDead())
+                    {
+                        mAttackVictim = victim;
+                        mAttackSuccess = true;
+                        mAttackStrength = mAttackWindUp = 1.f;
+                        performMeleeHit(ESM::Weapon::AT_Thrust);
+                        if (mExecutionLethal && !targetStats.isDead())
+                        {
+                            auto health = targetStats.getHealth();
+                            health.setCurrent(0.f);
+                            targetStats.setHealth(health);
+                        }
+                    }
+                }
+            }
+            return;
+        }
         if (action == "equip attach")
         {
             if (groupname == "shield")
@@ -1331,6 +1357,17 @@ namespace MWMechanics
 
     bool CharacterController::updateWeaponState()
     {
+        if (!mExecutionGroup.empty())
+        {
+            setAttackingOrSpell(false);
+            if (mAnimation->isPlaying(mExecutionGroup))
+                return false;
+            mExecutionGroup.clear();
+            mExecutionTarget = MWWorld::Ptr();
+            mExecutionLethal = false;
+            mExecutionStruck = false;
+            mUpperBodyState = UpperBodyState::WeaponEquipped;
+        }
         // If the current animation is scripted, we can't do anything here.
         if (isScriptedAnimPlaying())
             return false;
@@ -1577,6 +1614,44 @@ namespace MWMechanics
                 mAttackStrength = -1.f;
                 mReadyToHit = false;
 
+                if (mPtr == getPlayer() && world->isFirstPerson() && !mWeapon.isEmpty()
+                    && mWeapon.getType() == ESM::Weapon::sRecordId
+                    && weapclass != ESM::WeaponType::Ranged && weapclass != ESM::WeaponType::Thrown
+                    && mWeaponTypeId != ESM::WeaponType::Spell)
+                {
+                    MWWorld::Ptr target;
+                    osg::Vec3f contact;
+                    cls.evaluateHit(mPtr, target, contact);
+                    if (!target.isEmpty() && target.getClass().isNpc())
+                    {
+                        auto& ts = target.getClass().getCreatureStats(target);
+                        const auto& pp = mPtr.getRefData().getPosition();
+                        const auto& tp = target.getRefData().getPosition();
+                        const osg::Vec3f delta = pp.asVec3() - tp.asVec3();
+                        const bool behind = delta.x()*std::sin(tp.rot[2]) + delta.y()*std::cos(tp.rot[2]) < 0.f;
+                        const bool sneak = isSneaking() && behind && !ts.getAiSequence().isInCombat()
+                            && !MWBase::Environment::get().getMechanicsManager()->awarenessCheck(mPtr,target);
+                        const std::string group = sneak ? "brutal_backstab_out" : "brutal_ground_finisher";
+                        auto* victimAnim = world->getAnimation(target);
+                        if (!ts.isDead() && (sneak || ts.getKnockedDown()) && mAnimation->hasAnimation(group)
+                            && (!sneak || (victimAnim && victimAnim->hasAnimation("brutal_backstabbed"))))
+                        {
+                            mExecutionGroup = group;
+                            mExecutionTarget = target;
+                            mExecutionLethal = sneak;
+                            mExecutionStruck = false;
+                            mAttackHitPos = contact;
+                            setAttackingOrSpell(false);
+                            mAnimation->disable(mCurrentWeapon);
+                            playBlendedAnimation(group, Priority_Knockdown, MWRender::BlendMask_All,
+                                true, 1.f, "start", "stop", 0.f, 0);
+                            if (sneak)
+                                victimAnim->play("brutal_backstabbed", Priority_Knockdown,
+                                    MWRender::BlendMask_All, true, 1.f, "start", "stop", 0.f, 0);
+                            return true;
+                        }
+                    }
+                }
                 // Randomize attacks for non-bipedal creatures
                 if (!cls.isBipedal(mPtr)
                     && (!mAnimation->hasAnimation(mCurrentWeapon) || isRandomAttackAnimation(mCurrentWeapon)))
@@ -2906,6 +2981,10 @@ namespace MWMechanics
 
     void CharacterController::resurrect()
     {
+        mExecutionGroup.clear();
+        mExecutionTarget = MWWorld::Ptr();
+        mExecutionStruck = false;
+        mExecutionLethal = false;
         if (mAnimation)
             mAnimation->clearDeathSpellEffect();
         if (mRagdoll)
