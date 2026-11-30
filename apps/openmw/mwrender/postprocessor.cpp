@@ -5,6 +5,9 @@
 #include <chrono>
 #include <thread>
 
+#include <osg/GraphicsContext>
+#include <osg/Program>
+#include <osg/State>
 #include <osg/Texture1D>
 #include <osg/Texture2D>
 #include <osg/Texture2DArray>
@@ -110,6 +113,34 @@ namespace
 
         return Stereo::createMultiviewCompatibleAttachment(texture);
     }
+
+    // Executed by OSG on the graphics context, not by the Lua/update thread.
+    class ShaderWarmupOperation : public osg::GraphicsOperation
+    {
+    public:
+        using Programs = std::vector<osg::ref_ptr<osg::Program>>;
+        explicit ShaderWarmupOperation(Programs programs)
+            : osg::GraphicsOperation("OpenMW dynamic shader warmup", false)
+            , mPrograms(std::move(programs))
+        {
+        }
+
+        void operator()(osg::GraphicsContext* gc) override
+        {
+            if (!gc || !gc->getState())
+                return;
+            const auto start = std::chrono::steady_clock::now();
+            for (const auto& program : mPrograms)
+                program->compileGLObjects(*gc->getState());
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - start).count();
+            Log(Debug::Info) << "[ShaderWarmup] GL compilation requested for " << mPrograms.size()
+                             << " programs in " << ms << " ms";
+        }
+
+    private:
+        Programs mPrograms;
+    };
 
     constexpr float DistortionRatio = 0.25;
 }
@@ -401,6 +432,42 @@ namespace MWRender
 
         loadChain();
         resize();
+
+        // Preload the same Technique and Pass objects used by the normal Lua
+        // activation path. Do not insert these effects into the active chain.
+        if (mUsePostProcessing)
+        {
+            auto* gc = mViewer->getCamera()->getGraphicsContext();
+            if (gc && gc->getState())
+            {
+                ShaderWarmupOperation::Programs programs;
+                size_t count = 0;
+                const auto start = std::chrono::steady_clock::now();
+                for (const auto& path : mTechniqueFiles)
+                {
+                    try
+                    {
+                        auto technique = loadTechnique(VFS::Path::NormalizedView(path));
+                        if (!technique->isValid() || !technique->getDynamic()
+                            || technique->getGLSLVersion() > mGLSLVersion)
+                            continue;
+                        for (const auto& pass : technique->getPasses())
+                            programs.emplace_back(pass->getPreparedProgram(technique->getName()));
+                        ++count;
+                    }
+                    catch (const std::exception& e)
+                    {
+                        Log(Debug::Warning) << "[ShaderWarmup] Skipped technique: " << e.what();
+                    }
+                }
+                const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - start).count();
+                Log(Debug::Info) << "[ShaderWarmup] Prepared " << count << " dynamic techniques, "
+                                 << programs.size() << " programs in " << ms << " ms";
+                if (!programs.empty())
+                    gc->add(new ShaderWarmupOperation(std::move(programs)));
+            }
+        }
     }
 
     void PostProcessor::update(size_t frameId)
