@@ -256,6 +256,7 @@ namespace MWRender
         double mLastSimulationTime = 0.0;
 
         bool mDirty = false;
+        bool mSceneAttachmentsDirty = false;
         bool mReload = true;
         bool mTriggerShaderReload = false;
         bool mUsePostProcessing = false;
@@ -283,6 +284,10 @@ namespace MWRender
         osg::ref_ptr<DistortionCallback> mDistortionCallback;
 
         Fx::DispatchArray mTemplateData;
+        std::unordered_map<const Fx::Technique*, Fx::DispatchNode> mDispatchCache;
+        std::array<std::unordered_map<const Fx::Technique*, Fx::DispatchNode>, 2> mCanvasDispatchCache;
+        void publishCachedPasses(size_t frameId);
+        void invalidateDispatchCache();
     };
 }
 

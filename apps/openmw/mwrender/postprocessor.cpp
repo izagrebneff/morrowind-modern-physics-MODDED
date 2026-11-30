@@ -296,6 +296,7 @@ namespace MWRender
 
         dirtyTechniques(true);
 
+        mSceneAttachmentsDirty = true;
         mDirty = true;
         mDirtyFrameId = !frameId;
     }
@@ -416,6 +417,7 @@ namespace MWRender
             //       If we move to a file watcher using native APIs this should be removed.
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
 
+            invalidateDispatchCache();
             if (technique->compile())
                 Log(Debug::Info) << "Reloaded technique : " << technique->getFileName();
 
@@ -490,10 +492,11 @@ namespace MWRender
 
         if (mDirty && mDirtyFrameId == frameId)
         {
-            createObjectsForFrame(frameId);
-
+            if (mSceneAttachmentsDirty)
+                createObjectsForFrame(frameId);
+            mSceneAttachmentsDirty = false;
             mDirty = false;
-            mCanvases[frameId]->setPasses(Fx::DispatchArray(mTemplateData));
+            publishCachedPasses(frameId);
         }
 
         if ((mNormalsSupported && mNormals != mPrevNormals) || (mPassLights != mPrevPassLights))
@@ -501,6 +504,7 @@ namespace MWRender
             mPrevNormals = mNormals;
             mPrevPassLights = mPassLights;
 
+            const auto featureStart = std::chrono::steady_clock::now();
             mViewer->stopThreading();
 
             if (mNormalsSupported)
@@ -519,6 +523,11 @@ namespace MWRender
             mViewer->startThreading();
 
             createObjectsForFrame(frameId);
+            mSceneAttachmentsDirty = true;
+            Log(Debug::Info) << "[PostFXCache] feature change: normals=" << mNormals
+                             << " lights=" << mPassLights << " took "
+                             << std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    std::chrono::steady_clock::now() - featureStart).count() << " ms";
 
             mDirty = true;
             mDirtyFrameId = !frameId;
@@ -645,11 +654,40 @@ namespace MWRender
         mCanvases[frameId]->dirty();
     }
 
+    void PostProcessor::invalidateDispatchCache()
+    {
+        mDispatchCache.clear();
+        for (auto& cache : mCanvasDispatchCache)
+            cache.clear();
+    }
+
+    void PostProcessor::publishCachedPasses(size_t frameId)
+    {
+        Fx::DispatchArray passes;
+        passes.reserve(mTemplateData.size());
+        auto& cache = mCanvasDispatchCache[frameId];
+        for (const auto& node : mTemplateData)
+        {
+            const auto key = node.mHandle.get();
+            auto it = cache.find(key);
+            if (it == cache.end())
+                it = cache.try_emplace(key, node).first;
+            // Assignment shares the prepared per-canvas GL resources; the copy constructor clones them.
+            passes.emplace_back();
+            passes.back() = it->second;
+        }
+        mCanvases[frameId]->setPasses(std::move(passes));
+    }
+
     void PostProcessor::dirtyTechniques(bool dirtyAttachments)
     {
         dirtyAttachments |= mChainAttachmentsPending;
         mChainChangePending = false;
         mChainAttachmentsPending = false;
+        const auto cacheStart = std::chrono::steady_clock::now();
+        if (dirtyAttachments)
+            invalidateDispatchCache();
+        size_t hits = 0, misses = 0;
         size_t frameId = frame() % 2;
 
         mDirty = true;
@@ -692,13 +730,24 @@ namespace MWRender
             if (node.mFlags & Fx::Technique::Flag_Disable_SunGlare)
                 sunglare = false;
 
+            // Keep the original order, feature aggregation and flags. Reuse only normal runtime states.
+            if (auto cached = mDispatchCache.find(technique.get()); cached != mDispatchCache.end())
+            {
+                ++hits;
+                mTemplateData.emplace_back();
+                mTemplateData.back() = cached->second;
+                continue;
+            }
+            ++misses;
+            node.mHandle = technique;
+
             // required default samplers available to every shader pass
             node.mRootStateSet->addUniform(new osg::Uniform("omw_SamplerLastShader", Unit_LastShader));
             node.mRootStateSet->addUniform(new osg::Uniform("omw_SamplerLastPass", Unit_LastPass));
             node.mRootStateSet->addUniform(new osg::Uniform("omw_SamplerDepth", Unit_Depth));
             node.mRootStateSet->addUniform(new osg::Uniform("omw_SamplerDistortion", Unit_Distortion));
 
-            if (mNormals)
+            if (mNormalsSupported)
                 node.mRootStateSet->addUniform(new osg::Uniform("omw_SamplerNormals", Unit_Normals));
 
             if (technique->getHDR())
@@ -804,10 +853,12 @@ namespace MWRender
 
             node.compile();
 
-            mTemplateData.emplace_back(std::move(node));
+            mDispatchCache[technique.get()] = node;
+            mTemplateData.emplace_back();
+            mTemplateData.back() = node;
         }
 
-        mCanvases[frameId]->setPasses(Fx::DispatchArray(mTemplateData));
+        publishCachedPasses(frameId);
 
         if (auto hud = MWBase::Environment::get().getWindowManager()->getPostProcessorHud())
             hud->updateTechniques();
@@ -817,6 +868,10 @@ namespace MWRender
 
         if (dirtyAttachments)
             mCanvases[frameId]->setDirtyAttachments(attachmentsToDirty);
+
+        Log(Debug::Info) << "[PostFXCache] chain: " << hits << " hits, " << misses << " misses, "
+                         << std::chrono::duration_cast<std::chrono::microseconds>(
+                                std::chrono::steady_clock::now() - cacheStart).count() << " us";
     }
 
     PostProcessor::Status PostProcessor::enableTechnique(
@@ -915,6 +970,7 @@ namespace MWRender
 
     void PostProcessor::loadChain()
     {
+        invalidateDispatchCache();
         mTechniques.clear();
 
         for (const auto& technique : mInternalTechniques)
@@ -949,6 +1005,7 @@ namespace MWRender
 
     void PostProcessor::toggleMode()
     {
+        invalidateDispatchCache();
         for (auto& technique : mTemplates)
         {
             if (technique->getStatus() == Fx::Technique::Status::File_Not_exists)
