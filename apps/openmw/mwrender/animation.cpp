@@ -2137,25 +2137,120 @@ namespace MWRender
         // The hit was on the actor's collision box, which is bigger than the body. Where the projectile's path
         // meets what is seen of the body (armor and clothes included, other stuck projectiles not), the tip goes
         // in a little way.
-        constexpr float searchDepth = 80.f;
-        constexpr float embed = 4.f;
-        std::optional<osg::Vec3f> surface;
-        if (mInsert != nullptr)
+        constexpr float searchDepth = 160.f;
+        constexpr float embed = 10.f;
+        osg::Vec3f ray = direction;
+        if (!mObjectRoot || ray.normalize() < 1e-5f)
+            return std::nullopt;
+
+        // Intersect the current posed mesh in world space, including skinned and morphing
+        // creatures. An OSG intersection against the undeformed geometry can miss a
+        // moving limb or a creature whose ragdoll has just been activated.
+        std::vector<Surface> surfaces;
+        if (const auto* npc = dynamic_cast<const NpcAnimation*>(this))
         {
-            osg::ref_ptr<osgUtil::LineSegmentIntersector> intersector = new osgUtil::LineSegmentIntersector(
-                osgUtil::Intersector::MODEL, hitPosition - direction * 10.f, hitPosition + direction * searchDepth);
-            intersector->setIntersectionLimit(osgUtil::LineSegmentIntersector::LIMIT_NEAREST);
-            osgUtil::IntersectionVisitor visitor(intersector);
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+            {
+                if (part == ESM::PRT_Weapon || part == ESM::PRT_Shield || part == ESM::PRT_Hair)
+                    continue;
+                if (const auto* holder = npc->getPart(static_cast<ESM::PartReferenceType>(part)))
+                {
+                    SurfacesVisitor visitor(surfaces, part, {});
+                    visitor.setTraversalMask(~static_cast<unsigned int>(Mask_Effect));
+                    visitor.collect(holder->getNode().get());
+                }
+            }
+        }
+        else
+        {
+            SurfacesVisitor visitor(surfaces, 0, {});
             visitor.setTraversalMask(~static_cast<unsigned int>(Mask_Effect));
-            mInsert->accept(visitor);
-            if (intersector->containsIntersections())
-                surface = intersector->getFirstIntersection().getWorldIntersectPoint();
+            visitor.collect(mObjectRoot.get());
         }
 
-        // Stuck to the bone it goes into: the closest to the tip. Without a surface to go by, the bone closest to
-        // the line it was flying along, inside the box, and the tip there. Only bones that move part of the body:
-        // not the root, which carries the walk and so wanders off from the body (or for a body of rigid pieces,
-        // which has no such bones, any node but that).
+        struct Hit
+        {
+            float distance;
+            osg::Vec3f point;
+        };
+        std::vector<Hit> hits;
+        osg::BoundingBox posedBounds;
+        std::optional<osg::Vec3f> nearestVertex;
+        float nearestDistance = std::numeric_limits<float>::max();
+        const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
+        const osg::Vec3f origin = hitPosition - ray * 24.f;
+        for (const auto& surface : surfaces)
+        {
+            const auto geometry = posed(surface, bones);
+            if (!geometry)
+                continue;
+            const auto* vertices = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray());
+            if (!vertices)
+                continue;
+            for (const auto& vertex : *vertices)
+            {
+                posedBounds.expandBy(vertex);
+                const float along = std::clamp((vertex - origin) * ray, 0.f, searchDepth + 24.f);
+                const float distance = (vertex - (origin + ray * along)).length2();
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearestVertex = vertex;
+                }
+            }
+            for (const auto& triangle : surface.triangles)
+            {
+                if (triangle[0] >= vertices->size() || triangle[1] >= vertices->size()
+                    || triangle[2] >= vertices->size())
+                    continue;
+                const auto& p = (*vertices)[triangle[0]];
+                const osg::Vec3f e1 = (*vertices)[triangle[1]] - p;
+                const osg::Vec3f e2 = (*vertices)[triangle[2]] - p;
+                const osg::Vec3f cross = ray ^ e2;
+                const float det = e1 * cross;
+                if (std::abs(det) < 1e-6f)
+                    continue;
+                const osg::Vec3f offset = origin - p;
+                const float u = (offset * cross) / det;
+                const osg::Vec3f q = offset ^ e1;
+                const float v = (ray * q) / det;
+                const float t = (e2 * q) / det;
+                if (u >= 0.f && v >= 0.f && u + v <= 1.f && t >= 0.f && t <= searchDepth + 24.f)
+                    hits.push_back({ t, origin + ray * t });
+            }
+        }
+
+        osg::Vec3f tipPosition;
+        if (!hits.empty())
+        {
+            std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) {
+                return a.distance < b.distance;
+            });
+            float depth = embed;
+            // Avoid pushing through thin limbs: use the next distinct surface as a
+            // conservative thickness estimate.
+            for (const auto& next : hits)
+                if (next.distance > hits.front().distance + .05f)
+                {
+                    depth = std::min(depth, (next.distance - hits.front().distance) * .45f);
+                    break;
+                }
+            tipPosition = hits.front().point + ray * depth;
+        }
+        else if (nearestVertex && posedBounds.valid() && nearestDistance <= 30.f * 30.f)
+        {
+            // Collision box hit but the visual ray missed: anchor on nearby actual
+            // geometry, rather than leaving the tip floating on the collision ray.
+            osg::Vec3f inward = posedBounds.center() - *nearestVertex;
+            const float length = inward.normalize();
+            tipPosition = *nearestVertex + inward * std::min(embed, length * .35f);
+        }
+        else
+        {
+            // Ammo remains recoverable; do not display a visibly floating arrow.
+            return std::nullopt;
+        }
+
         std::set<std::string> bodyBones;
         for (const SkinnedBone& skinned : getSkinnedBones())
             bodyBones.insert(skinned.mName);
@@ -2167,7 +2262,6 @@ namespace MWRender
         osg::MatrixTransform* bone = nullptr;
         std::string boneName;
         osg::Matrixf boneToWorld;
-        osg::Vec3f tipPosition;
         float closest = std::numeric_limits<float>::max();
         for (const auto& [name, node] : getNodeMap())
         {
@@ -2178,18 +2272,13 @@ namespace MWRender
             if (paths.empty())
                 continue;
             const osg::Matrixf toWorld = osg::computeLocalToWorld(paths.front());
-            const osg::Vec3f bonePosition = toWorld.getTrans();
-            const float along = surface ? (*surface - hitPosition) * direction + embed
-                                        : std::clamp((bonePosition - hitPosition) * direction, 0.f, searchDepth);
-            const osg::Vec3f onLine = hitPosition + direction * along;
-            const float distance = (bonePosition - onLine).length2();
+            const float distance = (toWorld.getTrans() - tipPosition).length2();
             if (distance < closest)
             {
                 closest = distance;
                 bone = node.get();
                 boneName = name;
                 boneToWorld = toWorld;
-                tipPosition = onLine;
             }
         }
         if (bone == nullptr)
@@ -2201,15 +2290,15 @@ namespace MWRender
         projectile->accept(computeBounds);
         const float tip = computeBounds.getBoundingBox().valid() ? computeBounds.getBoundingBox().yMax() : 0.f;
 
-        // Same orientation as in flight: Y along the direction, no roll.
-        osg::Vec3f right = direction ^ osg::Z_AXIS;
+        // Same orientation as in flight: Y along the ray, no roll.
+        osg::Vec3f right = ray ^ osg::Z_AXIS;
         if (right.normalize() < 1e-4f)
             right = osg::X_AXIS;
-        const osg::Vec3f up = right ^ direction;
-        const osg::Matrixf rotation(right.x(), right.y(), right.z(), 0.f, direction.x(), direction.y(),
-            direction.z(), 0.f, up.x(), up.y(), up.z(), 0.f, 0.f, 0.f, 0.f, 1.f);
-        const osg::Vec3f origin = tipPosition - direction * tip;
-        const osg::Matrixf projectileToWorld = rotation * osg::Matrixf::translate(origin);
+        const osg::Vec3f up = right ^ ray;
+        const osg::Matrixf rotation(right.x(), right.y(), right.z(), 0.f, ray.x(), ray.y(),
+            ray.z(), 0.f, up.x(), up.y(), up.z(), 0.f, 0.f, 0.f, 0.f, 1.f);
+        const osg::Vec3f projectileOrigin = tipPosition - ray * tip;
+        const osg::Matrixf projectileToWorld = rotation * osg::Matrixf::translate(projectileOrigin);
         return StuckProjectilePlacement{ boneName, projectileToWorld * osg::Matrixf::inverse(boneToWorld) };
     }
 
