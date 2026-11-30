@@ -661,6 +661,18 @@ namespace MWRender
             cache.clear();
     }
 
+    // The DispatchNode/SubPass copy constructors clone FBOs and textures.
+    // Explicit assignment into existing slots retains the original GL resources.
+    static void shareDispatchNode(Fx::DispatchNode& dst, const Fx::DispatchNode& src)
+    {
+        dst.mHandle = src.mHandle;
+        dst.mFlags = src.mFlags;
+        dst.mRootStateSet = src.mRootStateSet;
+        dst.mPasses.resize(src.mPasses.size());
+        for (size_t i = 0; i < src.mPasses.size(); ++i)
+            dst.mPasses[i] = src.mPasses[i];
+    }
+
     void PostProcessor::publishCachedPasses(size_t frameId)
     {
         Fx::DispatchArray passes;
@@ -674,7 +686,7 @@ namespace MWRender
                 it = cache.try_emplace(key, node).first;
             // Assignment shares the prepared per-canvas GL resources; the copy constructor clones them.
             passes.emplace_back();
-            passes.back() = it->second;
+            shareDispatchNode(passes.back(), it->second);
         }
         mCanvases[frameId]->setPasses(std::move(passes));
     }
@@ -735,7 +747,7 @@ namespace MWRender
             {
                 ++hits;
                 mTemplateData.emplace_back();
-                mTemplateData.back() = cached->second;
+                shareDispatchNode(mTemplateData.back(), cached->second);
                 continue;
             }
             ++misses;
@@ -853,9 +865,9 @@ namespace MWRender
 
             node.compile();
 
-            mDispatchCache[technique.get()] = node;
+            shareDispatchNode(mDispatchCache[technique.get()], node);
             mTemplateData.emplace_back();
-            mTemplateData.back() = node;
+            shareDispatchNode(mTemplateData.back(), node);
         }
 
         publishCachedPasses(frameId);
