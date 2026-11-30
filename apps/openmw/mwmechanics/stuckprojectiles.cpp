@@ -107,6 +107,11 @@ namespace MWMechanics
         const MWWorld::Ptr& projectile, const osg::Vec3f& hitPosition, const osg::Vec3f& direction,
         float attackStrength, float attackWindUp)
     {
+        std::optional<MWRender::Animation::StuckProjectilePlacement> placement;
+        if (!victim.isEmpty() && hasStats(victim) && victim != getPlayer())
+            if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
+                placement = animation->findStuckProjectilePlacement(
+                    projectile.getClass().getCorrectedModel(projectile), hitPosition, direction);
         bool stored = false;
         bool hitBody = false;
         if (!victim.isEmpty() && hasStats(victim) && victim.getClass().getCreatureStats(victim).isDead()
@@ -119,8 +124,15 @@ namespace MWMechanics
         else
             hitBody = projectileHit(
                 attacker, victim, weapon, projectile, hitPosition, attackStrength, attackWindUp, &stored);
-        if (stored && victim != getPlayer())
-            showEmbeddedProjectile(victim, projectile, hitPosition, direction);
+        if (stored && placement && victim != getPlayer())
+        {
+            auto& shown = victim.getClass().getCreatureStats(victim).getStuckProjectiles();
+            shown.push_back({ projectile.getCellRef().getRefId(), placement->mBone, placement->mOnBone });
+            if (shown.size() > maxShown)
+                shown.erase(shown.begin(), shown.end() - maxShown);
+            if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
+                showAll(victim, *animation);
+        }
         return hitBody;
     }
 

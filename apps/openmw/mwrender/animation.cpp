@@ -2134,28 +2134,44 @@ namespace MWRender
     std::optional<Animation::StuckProjectilePlacement> Animation::findStuckProjectilePlacement(
         VFS::Path::NormalizedView model, const osg::Vec3f& hitPosition, const osg::Vec3f& direction)
     {
-        // The hit was on the actor's collision box, which is bigger than the body. Where the projectile's path
-        // meets what is seen of the body (armor and clothes included, other stuck projectiles not), the tip goes
-        // in a little way.
-        constexpr float searchDepth = 80.f;
-        constexpr float embed = 4.f;
+        // Contact tracing adapted from incident201/brutal-morrowind, GPLv3,
+        // itself based on sunspotdark/morrowind-modern-physics (eb50a40).
+        osg::Vec3f flight = direction;
+        if (!mInsert || flight.normalize() < 1e-4f)
+            return std::nullopt;
+        const auto paths = mInsert->getParentalNodePaths();
+        if (paths.empty())
+            return std::nullopt;
+        auto parentPath = paths.front();
+        parentPath.pop_back();
+        const osg::Matrixf aboveToWorld = osg::computeLocalToWorld(parentPath);
+        const osg::Matrixf worldToAbove = osg::Matrixf::inverse(aboveToWorld);
+        osg::ref_ptr<osgUtil::LineSegmentIntersector> intersector = new osgUtil::LineSegmentIntersector(
+            osgUtil::Intersector::MODEL, (hitPosition - flight * 40.f) * worldToAbove,
+            (hitPosition + flight * 90.f) * worldToAbove);
+        osgUtil::IntersectionVisitor visitor(intersector);
+        visitor.setTraversalMask(~static_cast<unsigned int>(Mask_Effect));
+        mInsert->accept(visitor);
         std::optional<osg::Vec3f> surface;
-        if (mInsert != nullptr)
+        for (const auto& intersection : intersector->getIntersections())
         {
-            osg::ref_ptr<osgUtil::LineSegmentIntersector> intersector = new osgUtil::LineSegmentIntersector(
-                osgUtil::Intersector::MODEL, hitPosition - direction * 10.f, hitPosition + direction * searchDepth);
-            intersector->setIntersectionLimit(osgUtil::LineSegmentIntersector::LIMIT_NEAREST);
-            osgUtil::IntersectionVisitor visitor(intersector);
-            visitor.setTraversalMask(~static_cast<unsigned int>(Mask_Effect));
-            mInsert->accept(visitor);
-            if (intersector->containsIntersections())
-                surface = intersector->getFirstIntersection().getWorldIntersectPoint();
+            bool excluded = false;
+            if (const auto* npc = dynamic_cast<const NpcAnimation*>(this))
+                for (const auto part : { ESM::PRT_Weapon, ESM::PRT_Shield, ESM::PRT_Hair })
+                    if (const auto* holder = npc->getPart(part))
+                        if (std::find(intersection.nodePath.begin(), intersection.nodePath.end(),
+                                holder->getNode().get()) != intersection.nodePath.end())
+                            excluded = true;
+            if (excluded)
+                continue;
+            surface = intersection.getWorldIntersectPoint() * aboveToWorld;
+            break;
         }
+        // Never show a floating projectile on a collision-only hit.
+        if (!surface)
+            return std::nullopt;
+        const osg::Vec3f tipPosition = *surface + flight * 6.f;
 
-        // Stuck to the bone it goes into: the closest to the tip. Without a surface to go by, the bone closest to
-        // the line it was flying along, inside the box, and the tip there. Only bones that move part of the body:
-        // not the root, which carries the walk and so wanders off from the body (or for a body of rigid pieces,
-        // which has no such bones, any node but that).
         std::set<std::string> bodyBones;
         for (const SkinnedBone& skinned : getSkinnedBones())
             bodyBones.insert(skinned.mName);
@@ -2167,29 +2183,26 @@ namespace MWRender
         osg::MatrixTransform* bone = nullptr;
         std::string boneName;
         osg::Matrixf boneToWorld;
-        osg::Vec3f tipPosition;
         float closest = std::numeric_limits<float>::max();
         for (const auto& [name, node] : getNodeMap())
         {
-            if (bodyBones.empty() ? aboveBody.count(node.get()) != 0
-                                  : bodyBones.count(Misc::StringUtils::lowerCase(name)) == 0)
+            if (aboveBody.count(node.get()) != 0 || name.find("weapon") != std::string::npos
+                || name.find("shield") != std::string::npos || name.find("arrow") != std::string::npos
+                || name.find("quiver") != std::string::npos || name.find("camera") != std::string::npos
+                || (!bodyBones.empty() && bodyBones.count(Misc::StringUtils::lowerCase(name)) == 0))
                 continue;
             const osg::NodePathList paths = node->getParentalNodePaths();
             if (paths.empty())
                 continue;
             const osg::Matrixf toWorld = osg::computeLocalToWorld(paths.front());
             const osg::Vec3f bonePosition = toWorld.getTrans();
-            const float along = surface ? (*surface - hitPosition) * direction + embed
-                                        : std::clamp((bonePosition - hitPosition) * direction, 0.f, searchDepth);
-            const osg::Vec3f onLine = hitPosition + direction * along;
-            const float distance = (bonePosition - onLine).length2();
+            const float distance = (bonePosition - tipPosition).length2();
             if (distance < closest)
             {
                 closest = distance;
                 bone = node.get();
                 boneName = name;
                 boneToWorld = toWorld;
-                tipPosition = onLine;
             }
         }
         if (bone == nullptr)
@@ -2199,16 +2212,20 @@ namespace MWRender
         // Its tip is the far end along its Y axis, the direction projectile models point.
         osg::ComputeBoundsVisitor computeBounds;
         projectile->accept(computeBounds);
-        const float tip = computeBounds.getBoundingBox().valid() ? computeBounds.getBoundingBox().yMax() : 0.f;
-
-        // Same orientation as in flight: Y along the direction, no roll.
-        osg::Vec3f right = direction ^ osg::Z_AXIS;
+        constexpr std::array<std::string_view, 6> backwardModels{ "meshes/w/w_knife_iron.nif",
+            "meshes/w/w_knife_glass.nif", "meshes/w/w_dart_steel.nif", "meshes/w/w_dart_silver.nif",
+            "meshes/w/w_dart_ebony.nif", "meshes/w/w_dart_daedric.nif" };
+        const bool backward = std::find(backwardModels.begin(), backwardModels.end(), model.value()) != backwardModels.end();
+        const auto& bounds = computeBounds.getBoundingBox();
+        const float tip = bounds.valid() ? (backward ? bounds.yMin() : bounds.yMax()) : 0.f;
+        const osg::Vec3f modelForward = backward ? -flight : flight;
+        osg::Vec3f right = modelForward ^ osg::Z_AXIS;
         if (right.normalize() < 1e-4f)
             right = osg::X_AXIS;
-        const osg::Vec3f up = right ^ direction;
-        const osg::Matrixf rotation(right.x(), right.y(), right.z(), 0.f, direction.x(), direction.y(),
-            direction.z(), 0.f, up.x(), up.y(), up.z(), 0.f, 0.f, 0.f, 0.f, 1.f);
-        const osg::Vec3f origin = tipPosition - direction * tip;
+        const osg::Vec3f up = right ^ modelForward;
+        const osg::Matrixf rotation(right.x(), right.y(), right.z(), 0.f, modelForward.x(), modelForward.y(),
+            modelForward.z(), 0.f, up.x(), up.y(), up.z(), 0.f, 0.f, 0.f, 0.f, 1.f);
+        const osg::Vec3f origin = tipPosition - modelForward * tip;
         const osg::Matrixf projectileToWorld = rotation * osg::Matrixf::translate(origin);
         return StuckProjectilePlacement{ boneName, projectileToWorld * osg::Matrixf::inverse(boneToWorld) };
     }
@@ -2242,9 +2259,14 @@ namespace MWRender
     {
         const std::optional<StuckProjectilePlacement> placement
             = findStuckProjectilePlacement(model, hitPosition, direction);
-        if (!placement || !showStuckProjectile(model, placement->mBone, placement->mOnBone))
-            return;
+        if (placement)
+            attachStuckProjectile(model, *placement);
+    }
 
+    void Animation::attachStuckProjectile(VFS::Path::NormalizedView model, const StuckProjectilePlacement& placement)
+    {
+        if (!showStuckProjectile(model, placement.mBone, placement.mOnBone))
+            return;
         constexpr size_t maxStuckProjectiles = 8;
         while (mStuckProjectiles.size() > maxStuckProjectiles)
         {

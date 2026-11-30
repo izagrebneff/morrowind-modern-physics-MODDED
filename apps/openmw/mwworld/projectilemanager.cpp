@@ -629,6 +629,11 @@ namespace MWWorld
             const bool recoverable = MWMechanics::recoverableStuckProjectiles();
             osg::Vec3f flight = projectileState.mVelocity;
             flight.normalize();
+            std::optional<MWRender::Animation::StuckProjectilePlacement> placement;
+            if (!recoverable && hitActor && target != MWMechanics::getPlayer())
+                if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(target))
+                    placement = animation->findStuckProjectilePlacement(
+                        projectilePtr.getClass().getCorrectedModel(projectilePtr), hitPosition, flight);
             const bool hitBody = recoverable
                 ? MWMechanics::projectileHitAndStick(caster, target, bow, projectilePtr, hitPosition, flight,
                     projectileState.mAttackStrength, projectileState.mAttackWindUp)
@@ -636,14 +641,12 @@ namespace MWWorld
                     projectileState.mAttackStrength, projectileState.mAttackWindUp);
 
             // A hit sticks in the body (not the player's: it would clutter the first person view).
-            if (!recoverable && hitBody && target != MWMechanics::getPlayer())
+            if (!recoverable && hitBody && placement && target != MWMechanics::getPlayer())
             {
                 if (MWRender::Animation* animation = MWBase::Environment::get().getWorld()->getAnimation(target))
                 {
-                    osg::Vec3f direction = projectileState.mVelocity;
-                    direction.normalize();
                     animation->attachStuckProjectile(
-                        projectilePtr.getClass().getCorrectedModel(projectilePtr), hitPosition, direction);
+                        projectilePtr.getClass().getCorrectedModel(projectilePtr), *placement);
                 }
             }
 
