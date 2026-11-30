@@ -626,29 +626,10 @@ namespace MWWorld
                 mPhysics->strikeRagdoll(target, hitPosition, projectileState.mVelocity * (projectileMass * corpseHitBoost));
             }
 
-            const bool recoverable = MWMechanics::recoverableStuckProjectiles();
             osg::Vec3f flight = projectileState.mVelocity;
             flight.normalize();
-            std::optional<MWRender::Animation::StuckProjectilePlacement> placement;
-            if (!recoverable && hitActor && target != MWMechanics::getPlayer())
-                if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(target))
-                    placement = animation->findStuckProjectilePlacement(
-                        projectilePtr.getClass().getCorrectedModel(projectilePtr), hitPosition, flight);
-            const bool hitBody = recoverable
-                ? MWMechanics::projectileHitAndStick(caster, target, bow, projectilePtr, hitPosition, flight,
-                    projectileState.mAttackStrength, projectileState.mAttackWindUp)
-                : MWMechanics::projectileHit(caster, target, bow, projectilePtr, hitPosition,
-                    projectileState.mAttackStrength, projectileState.mAttackWindUp);
-
-            // A hit sticks in the body (not the player's: it would clutter the first person view).
-            if (!recoverable && hitBody && placement && target != MWMechanics::getPlayer())
-            {
-                if (MWRender::Animation* animation = MWBase::Environment::get().getWorld()->getAnimation(target))
-                {
-                    animation->attachStuckProjectile(
-                        projectilePtr.getClass().getCorrectedModel(projectilePtr), *placement);
-                }
-            }
+            MWMechanics::projectileHitAndStick(caster, target, bow, projectilePtr, hitPosition, flight,
+                projectileState.mAttackStrength, projectileState.mAttackWindUp);
 
             // Missed shots aren't lost: the arrow, bolt or thrown weapon lands where it hit and can be picked up,
             // enchanted ones too, unless their enchantment burst over an area there (then it is spent, as is one

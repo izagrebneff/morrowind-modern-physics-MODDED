@@ -513,12 +513,19 @@ namespace MWLua
             context.mLuaManager->addAction(
                 [self = Object(self), damages = std::move(damageCpp),
                     attacker = options.get<sol::optional<Object>>("attacker"), weaponId,
-                    successful = options.get<bool>("successful"), sourceType = sourceType] {
+                    successful = options.get<bool>("successful"), sourceType = sourceType,
+                    hitPosition = options.get<sol::optional<osg::Vec3f>>("hitPos"),
+                    ammo = ESM::RefId::deserializeText(ammoId)] {
                     MWWorld::Ptr attackerPtr;
                     MWWorld::Ptr weaponPtr;
                     if (attacker)
                         attackerPtr = attacker->ptr();
-                    self.ptr().getClass().onHit(self.ptr(), damages, weaponId, attackerPtr, successful, sourceType);
+                    const auto victim = self.ptr();
+                    const bool wasDead = victim.getClass().getCreatureStats(victim).isDead();
+                    victim.getClass().onHit(victim, damages, weaponId, attackerPtr, successful, sourceType);
+                    if (sourceType == MWMechanics::DamageSourceType::Ranged && successful && hitPosition && !ammo.empty())
+                        MWMechanics::finishProjectileHit(victim, ammo, *hitPosition,
+                            !wasDead && victim.getClass().getCreatureStats(victim).isDead());
                 },
                 "HitAction");
         };

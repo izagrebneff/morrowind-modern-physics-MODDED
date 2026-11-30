@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <deque>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -75,6 +76,8 @@ namespace MWMechanics
         std::deque<std::pair<ESM::RefNum, float>> mPendingMeleeSwingSides;
         std::vector<std::pair<std::string, osg::Matrixf>> mRagdollPose;
         std::vector<StuckProjectile> mStuckProjectiles;
+        std::deque<PendingProjectileHit> mPendingProjectileHits;
+        std::optional<PendingProjectileHit> mFatalProjectile;
         std::map<ESM::RefId, int> mEmbeddedAmmo;
         unsigned int mMovementFlags = 0;
 
@@ -292,6 +295,8 @@ namespace MWMechanics
 
         /// Projectiles shown stuck in the body, oldest first (see stuckprojectiles.hpp).
         std::vector<StuckProjectile>& getStuckProjectiles() { return mStuckProjectiles; }
+        auto& getPendingProjectileHits() { return mPendingProjectileHits; }
+        auto& getFatalProjectile() { return mFatalProjectile; }
         /// Projectiles stuck in it while alive, not yet in its inventory: ammo -> count.
         std::map<ESM::RefId, int>& getEmbeddedAmmo() { return mEmbeddedAmmo; }
 

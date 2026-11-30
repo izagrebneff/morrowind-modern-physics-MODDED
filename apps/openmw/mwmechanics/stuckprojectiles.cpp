@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <map>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -107,33 +108,89 @@ namespace MWMechanics
         const MWWorld::Ptr& projectile, const osg::Vec3f& hitPosition, const osg::Vec3f& direction,
         float attackStrength, float attackWindUp)
     {
-        std::optional<MWRender::Animation::StuckProjectilePlacement> placement;
-        if (!victim.isEmpty() && hasStats(victim) && victim != getPlayer())
-            if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
-                placement = animation->findStuckProjectilePlacement(
-                    projectile.getClass().getCorrectedModel(projectile), hitPosition, direction);
+        const bool recoverable = recoverableStuckProjectiles();
+        const bool actor = !victim.isEmpty() && hasStats(victim) && victim != getPlayer();
+        const bool canStore = projectile.getClass().getEnchantment(projectile).empty();
+        if (actor && victim.getClass().getCreatureStats(victim).isDead() && canStore)
+        {
+            // Keep the existing, working corpse contact path.
+            if (recoverable)
+            {
+                embedProjectile(victim, projectile.getCellRef().getRefId());
+                showEmbeddedProjectile(victim, projectile, hitPosition, direction);
+            }
+            else if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
+                animation->attachStuckProjectile(projectile.getClass().getCorrectedModel(projectile), hitPosition, direction);
+            return true;
+        }
+
         bool stored = false;
-        bool hitBody = false;
-        if (!victim.isEmpty() && hasStats(victim) && victim.getClass().getCreatureStats(victim).isDead()
-            && projectile.getClass().getEnchantment(projectile).empty())
+        const bool hitBody = projectileHit(
+            attacker, victim, weapon, projectile, hitPosition, attackStrength, attackWindUp, &stored);
+        if (!actor || !hitBody || !canStore)
+            return hitBody;
+        auto& stats = victim.getClass().getCreatureStats(victim);
+        if (stats.isDead())
+            return hitBody; // e.g. an enchantment killed before the queued physical hit.
+        PendingProjectileHit receipt;
+        receipt.mAmmo = projectile.getCellRef().getRefId();
+        receipt.mHitPosition = hitPosition;
+        receipt.mDirection = direction;
+        receipt.mStored = stored;
+        receipt.mRecoverable = recoverable;
+        receipt.mCanStore = canStore;
+        // Remember the struck region in a bone frame, NOT a visible arrow transform from the live mesh.
+        if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
         {
-            // By RefId: on a point-blank hit, projectile is the attacker's live ammo stack.
-            embedProjectile(victim, projectile.getCellRef().getRefId());
-            stored = hitBody = true;
+            float best = std::numeric_limits<float>::max();
+            const auto consider = [&](const std::string& name, const osg::Matrixf& world, const osg::Vec3f& center) {
+                if (name.find("weapon") != std::string::npos || name.find("shield") != std::string::npos
+                    || name.find("arrow") != std::string::npos || name.find("camera") != std::string::npos)
+                    return;
+                const osg::Vec3f point = center * world;
+                const float along = std::clamp((point - hitPosition) * direction, -10.f, 90.f);
+                const float score = (point - (hitPosition + direction * along)).length2() + .04f * along * along;
+                if (score >= best)
+                    return;
+                best = score;
+                receipt.mBone = name;
+                receipt.mLocalPoint = center;
+                receipt.mLocalDirection = osg::Matrixf::transform3x3(direction, osg::Matrixf::inverse(world));
+            };
+            for (const auto& bone : animation->getSkinnedBones())
+                consider(bone.mName, bone.mWorld, bone.mCenter);
+            if (receipt.mBone.empty())
+                for (const auto& piece : animation->getRigidPieces())
+                    consider(piece.mName, piece.mWorld, piece.mBounds.center());
         }
-        else
-            hitBody = projectileHit(
-                attacker, victim, weapon, projectile, hitPosition, attackStrength, attackWindUp, &stored);
-        if (stored && placement && victim != getPlayer())
-        {
-            auto& shown = victim.getClass().getCreatureStats(victim).getStuckProjectiles();
-            shown.push_back({ projectile.getCellRef().getRefId(), placement->mBone, placement->mOnBone });
-            if (shown.size() > maxShown)
-                shown.erase(shown.begin(), shown.end() - maxShown);
-            if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
-                showAll(victim, *animation);
-        }
+        auto& pending = stats.getPendingProjectileHits();
+        pending.push_back(std::move(receipt));
+        if (pending.size() > 64)
+            pending.pop_front();
         return hitBody;
+    }
+
+    void finishProjectileHit(const MWWorld::Ptr& victim, const ESM::RefId& ammo,
+        const osg::Vec3f& hitPosition, bool killed)
+    {
+        if (!hasStats(victim))
+            return;
+        auto& stats = victim.getClass().getCreatureStats(victim);
+        auto& pending = stats.getPendingProjectileHits();
+        const auto found = std::find_if(pending.begin(), pending.end(), [&](const PendingProjectileHit& hit) {
+            return hit.mAmmo == ammo && (hit.mHitPosition - hitPosition).length2() < 0.01f;
+        });
+        if (found == pending.end())
+            return;
+        PendingProjectileHit receipt = std::move(*found);
+        pending.erase(found);
+        if (!killed)
+            return;
+        pending.clear();
+        // Guarantee that the fatal plain arrow is lootable, even if the ordinary recovery roll failed.
+        if (receipt.mRecoverable && receipt.mCanStore && !receipt.mStored)
+            embedProjectile(victim, receipt.mAmmo);
+        stats.getFatalProjectile() = std::move(receipt);
     }
 
     void embedProjectile(const MWWorld::Ptr& victim, const ESM::RefId& ammo)
@@ -198,8 +255,54 @@ namespace MWMechanics
 
     void updateStuckProjectiles(const MWWorld::Ptr& actor)
     {
-        if (!hasStats(actor) || actor.getClass().getCreatureStats(actor).getStuckProjectiles().empty())
+        if (!hasStats(actor))
             return;
-        match(actor, MWBase::Environment::get().getWorld()->getAnimation(actor));
+        auto& stats = actor.getClass().getCreatureStats(actor);
+        auto* animation = MWBase::Environment::get().getWorld()->getAnimation(actor);
+        if (auto& fatal = stats.getFatalProjectile(); fatal && stats.isDead()
+            && stats.isDeathAnimationFinished() && animation != nullptr)
+        {
+            // ctrl.update has already applied the corpse/ragdoll pose this frame.
+            const auto receipt = std::move(*fatal);
+            fatal.reset();
+            try
+            {
+                MWWorld::ManualRef ref(*MWBase::Environment::get().getESMStore(), receipt.mAmmo);
+                const auto model = ref.getPtr().getClass().getCorrectedModel(ref.getPtr());
+                osg::Vec3f point = receipt.mHitPosition;
+                osg::Vec3f flight = receipt.mDirection;
+                if (const auto world = animation->getBoneWorldMatrix(receipt.mBone))
+                {
+                    point = receipt.mLocalPoint * *world;
+                    flight = osg::Matrixf::transform3x3(receipt.mLocalDirection, *world);
+                }
+                flight.normalize();
+                // Use exactly the same contact tracing as a new arrow fired at a corpse.
+                const auto placement = animation->findStuckProjectilePlacement(model, point, flight);
+                if (placement)
+                {
+                    if (receipt.mRecoverable)
+                    {
+                        auto& shown = stats.getStuckProjectiles();
+                        shown.push_back({ receipt.mAmmo, placement->mBone, placement->mOnBone });
+                        if (shown.size() > maxShown)
+                            shown.erase(shown.begin(), shown.end() - maxShown);
+                        showAll(actor, *animation);
+                    }
+                    else
+                        animation->attachStuckProjectile(model, *placement);
+                }
+                else
+                    Log(Debug::Verbose) << "Fatal projectile: no visible corpse surface";
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Warning) << "Fatal projectile not shown: " << e.what();
+            }
+        }
+        if (!stats.isDead())
+            stats.getFatalProjectile().reset();
+        if (!stats.getStuckProjectiles().empty())
+            match(actor, animation);
     }
 }

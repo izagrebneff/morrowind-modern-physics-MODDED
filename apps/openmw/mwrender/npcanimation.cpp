@@ -475,7 +475,9 @@ namespace MWRender
                 return true;
             }();
             const bool paired = isPlaying("brutal_backstab_in") || isPlaying("brutal_backstab_out")
-                || isPlaying("brutal_backstab_idle") || isPlaying("brutal_backstab_cancel");
+                || isPlaying("brutal_backstab_idle") || isPlaying("brutal_backstab_cancel")
+                || isPlaying("brutal_impale_sword") || isPlaying("brutal_impale_shield")
+                || isPlaying("brutal_impale_twohand");
             auto* stateset = mObjectRoot->getOrCreateStateSet();
             const char* binName = paired ? "BrutalWorldDepth" : "DepthClear";
             if (stateset->getBinName() != binName || stateset->getBinNumber() != RenderBin_FirstPerson)

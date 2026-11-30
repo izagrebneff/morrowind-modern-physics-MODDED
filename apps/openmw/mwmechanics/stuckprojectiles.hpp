@@ -33,6 +33,23 @@ namespace MWMechanics
         osg::Matrixf mOnBone;
     };
 
+    // Transient receipt of a ranged Hit event. Only its actual lethal damage can promote it.
+    struct PendingProjectileHit
+    {
+        ESM::RefId mAmmo;
+        osg::Vec3f mHitPosition;
+        osg::Vec3f mDirection;
+        std::string mBone;
+        osg::Vec3f mLocalPoint;
+        osg::Vec3f mLocalDirection;
+        bool mStored = false;
+        bool mRecoverable = false;
+        bool mCanStore = false;
+    };
+
+    void finishProjectileHit(const MWWorld::Ptr& victim, const ESM::RefId& ammo,
+        const osg::Vec3f& hitPosition, bool killed);
+
     /// Whether the feature is on. Off, hits are shown stuck for a while only, and stored ones go straight into the
     /// victim's inventory.
     bool recoverableStuckProjectiles();
