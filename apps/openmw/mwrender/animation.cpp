@@ -670,7 +670,8 @@ namespace MWRender
     };
 
     Animation::Animation(
-        const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem)
+        const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem,
+        bool visualOnly)
         : mInsert(std::move(parentNode))
         , mSkeleton(nullptr)
         , mNodeMapCreated(false)
@@ -686,6 +687,7 @@ namespace MWRender
         , mHasMagicEffects(false)
         , mAlpha(1.f)
         , mActorFade(1.f)
+        , mVisualOnly(visualOnly)
         , mPlayScriptedOnly(false)
         , mRequiresBoneMap(false)
     {
@@ -2404,6 +2406,66 @@ namespace MWRender
         addControllers();
     }
 
+    void Animation::syncVisualPose(const Animation& source)
+    {
+        if (!mVisualOnly || !mObjectRoot)
+            return;
+        // Mirror the lower-body active group's normalized phase, not its text-key events.
+        const auto sourceTime = source.mAnimationTimePtr[0]->getTimePtr();
+        const AnimState* active = nullptr;
+        for (const auto& [name, state] : source.mStates)
+            if (state.mTime == sourceTime)
+            {
+                active = &state;
+                break;
+            }
+
+        std::string group = active ? active->mGroupname : "idle";
+        std::string start = active ? active->mStartKey : "start";
+        std::string stop = active ? active->mStopKey : "stop";
+        float phase = active ? std::clamp(active->getCompletion(), 0.f, 1.f) : 0.f;
+        if (!hasAnimation(group))
+        {
+            group = "idle";
+            start = "start";
+            stop = "stop";
+        }
+
+        auto existing = mStates.find(group);
+        if (existing == mStates.end() || existing->second.mStartKey != start
+            || existing->second.mStopKey != stop)
+        {
+            mStates.clear();
+            for (auto it = mAnimSources.rbegin(); it != mAnimSources.rend(); ++it)
+            {
+                AnimState state;
+                if (!reset(state, (*it)->getTextKeys(), group, start, stop, phase, false))
+                    continue;
+                state.mSource = *it;
+                state.mGroupname = group;
+                state.mStartKey = start;
+                state.mStopKey = stop;
+                state.mBlendMask = (1 << sNumBlendMasks) - 1;
+                state.mAutoDisable = false;
+                state.mPlaying = false;
+                mStates.emplace(group, std::move(state));
+                break;
+            }
+            resetActiveGroups();
+            existing = mStates.find(group);
+        }
+        if (existing != mStates.end())
+        {
+            auto& state = existing->second;
+            state.setTime(state.mStartTime + phase * (state.mStopTime - state.mStartTime));
+        }
+        mLegsYawRadians = source.mLegsYawRadians;
+        mUpperBodyYawRadians = source.mUpperBodyYawRadians;
+        mBodyPitchRadians = 0.f;
+        // No independent animation time advancement, root motion, or text keys.
+        Animation::runAnimation(0.f);
+    }
+
     void Animation::adjustSpeedMult(const std::string& groupname, float speedmult)
     {
         AnimStateMap::iterator state(mStates.find(groupname));
@@ -2544,7 +2606,7 @@ namespace MWRender
 
     osg::Vec3f Animation::runAnimation(float duration)
     {
-        if (!mMeleeBloodRestored && mObjectRoot)
+        if (!mVisualOnly && !mMeleeBloodRestored && mObjectRoot)
             restoreMeleeBlood();
         osg::Vec3f movement(0.f, 0.f, 0.f);
         AnimStateMap::iterator stateiter = mStates.begin();
@@ -2620,7 +2682,8 @@ namespace MWRender
                 ++stateiter;
         }
 
-        updateEffects();
+        if (!mVisualOnly)
+            updateEffects();
 
         const float epsilon = 0.001f;
         float yawOffset = 0;
@@ -2871,7 +2934,7 @@ namespace MWRender
             mObjectRoot->addCullCallback(mTransparencyUpdater);
 
         // A new body: the projectiles stuck in it go back in.
-        if (!mPtr.isEmpty() && mPtr.getClass().isActor())
+        if (!mVisualOnly && !mPtr.isEmpty() && mPtr.getClass().isActor())
             MWMechanics::restoreStuckProjectiles(mPtr, *this);
     }
 
@@ -3303,6 +3366,8 @@ namespace MWRender
 
     void Animation::animationEnded(AnimState& state) const
     {
+        if (mVisualOnly)
+            return;
         MWBase::Environment::get().getLuaManager()->animationEnded(
             mPtr, state.mGroupname, state.getTime(), state.getCompletion(), state.mStartKey, state.mStopKey);
     }

@@ -34,7 +34,8 @@ namespace MWRender
     {
     public:
         ActorAnimation(
-            const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem);
+            const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem,
+            bool visualOnly = false);
         virtual ~ActorAnimation();
 
         void itemAdded(const MWWorld::ConstPtr& item, int count) override;

@@ -283,6 +283,9 @@ namespace MWRender
 
         osg::ref_ptr<SceneUtil::LightListCallback> mLightListCallback;
 
+        // Secondary render-only skeleton: never emit actor gameplay events.
+        bool mVisualOnly = false;
+        void syncVisualPose(const Animation& source);
         bool mPlayScriptedOnly;
         bool mRequiresBoneMap;
 
@@ -359,7 +362,8 @@ namespace MWRender
 
     public:
         Animation(
-            const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem);
+            const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem,
+            bool visualOnly = false);
 
         /// Must be thread safe
         virtual ~Animation();

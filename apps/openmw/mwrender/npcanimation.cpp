@@ -262,12 +262,14 @@ namespace MWRender
 
     NpcAnimation::~NpcAnimation()
     {
+        mImmersiveBody = nullptr;
         mAmmunition.reset();
     }
 
     NpcAnimation::NpcAnimation(const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode,
-        Resource::ResourceSystem* resourceSystem, bool disableSounds, ViewMode viewMode, float firstPersonFieldOfView)
-        : ActorAnimation(ptr, std::move(parentNode), resourceSystem)
+        Resource::ResourceSystem* resourceSystem, bool disableSounds, ViewMode viewMode, float firstPersonFieldOfView,
+        bool visualOnly)
+        : ActorAnimation(ptr, std::move(parentNode), resourceSystem, visualOnly)
         , mViewMode(viewMode)
         , mShowWeapons(false)
         , mShowCarriedLeft(true)
@@ -492,7 +494,8 @@ namespace MWRender
         mHolsteredShield.reset();
         updateNpcBase();
 
-        MWBase::Environment::get().getMechanicsManager()->forceStateUpdate(mPtr);
+        if (!mVisualOnly)
+            MWBase::Environment::get().getMechanicsManager()->forceStateUpdate(mPtr);
     }
 
     int NpcAnimation::getSlot(const osg::NodePath& path) const
@@ -512,6 +515,7 @@ namespace MWRender
 
     void NpcAnimation::updateNpcBase()
     {
+        mImmersiveBody = nullptr;
         clearAnimSources();
         for (size_t i = 0; i < ESM::PRT_Count; i++)
             removeIndividualPart((ESM::PartReferenceType)i);
@@ -601,6 +605,21 @@ namespace MWRender
         }
 
         mWeaponAnimationTime->updateStartTime();
+        if (is1stPerson && !mVisualOnly && mPtr == MWMechanics::getPlayer())
+        {
+            try
+            {
+                mImmersiveBody = new NpcAnimation(mPtr, mInsert, mResourceSystem, true, VM_Normal,
+                    mFirstPersonFieldOfView, true);
+                mImmersiveBody->mObjectRoot->setNodeMask(Mask_FirstPerson);
+                mImmersiveBody->mObjectRoot->setName("Immersive lower body");
+            }
+            catch (const std::exception& e)
+            {
+                mImmersiveBody = nullptr;
+                Log(Debug::Warning) << "[ImmersiveBody] Failed to create lower body: " << e.what();
+            }
+        }
     }
 
     std::string NpcAnimation::getSheathedShieldMesh(const MWWorld::ConstPtr& shield) const
@@ -701,7 +720,7 @@ namespace MWRender
             }
         }
 
-        if (mViewMode != VM_FirstPerson)
+        if (mViewMode != VM_FirstPerson && !mVisualOnly)
         {
             if (mPartPriorities[ESM::PRT_Head] < 1 && !mHeadModel.empty())
                 addOrReplaceIndividualPart(ESM::PRT_Head, -1, 1, mHeadModel);
@@ -711,7 +730,7 @@ namespace MWRender
         if (mViewMode == VM_HeadOnly)
             return;
 
-        if (mPartPriorities[ESM::PRT_Shield] < 1)
+        if (!mVisualOnly && mPartPriorities[ESM::PRT_Shield] < 1)
         {
             MWWorld::ConstContainerStoreIterator store = inv.getSlot(MWWorld::InventoryStore::Slot_CarriedLeft);
             MWWorld::ConstPtr part;
@@ -725,8 +744,11 @@ namespace MWRender
             }
         }
 
-        showWeapons(mShowWeapons);
-        showCarriedLeft(mShowCarriedLeft);
+        if (!mVisualOnly)
+        {
+            showWeapons(mShowWeapons);
+            showCarriedLeft(mShowCarriedLeft);
+        }
 
         bool isWerewolf = (getNpcType() == Type_Werewolf);
         ESM::RefId race = (isWerewolf ? ESM::RefId::stringRefId("werewolf") : mNpc->mRace);
@@ -743,8 +765,10 @@ namespace MWRender
             }
         }
 
-        if (wasArrowAttached)
+        if (wasArrowAttached && !mVisualOnly)
             attachArrow();
+        if (mImmersiveBody)
+            mImmersiveBody->updateParts();
     }
 
     PartHolderPtr NpcAnimation::insertBoundedPart(VFS::Path::NormalizedView model, std::string_view bonename,
@@ -780,8 +804,15 @@ namespace MWRender
         }
 
         WeaponAnimation::configureControllers(mPtr.getRefData().getPosition().rot[0] + getBodyPitchRadians());
+        syncImmersiveBody();
 
         return ret;
+    }
+
+    void NpcAnimation::syncImmersiveBody()
+    {
+        if (mImmersiveBody)
+            mImmersiveBody->syncVisualPose(*this);
     }
 
     void NpcAnimation::removeIndividualPart(ESM::PartReferenceType type)
@@ -827,6 +858,20 @@ namespace MWRender
     bool NpcAnimation::addOrReplaceIndividualPart(ESM::PartReferenceType type, int group, int priority,
         VFS::Path::NormalizedView mesh, bool enchantedGlow, osg::Vec4f* glowColor, bool isLight)
     {
+        if (mVisualOnly)
+        {
+            switch (type)
+            {
+                case ESM::PRT_Groin: case ESM::PRT_Skirt:
+                case ESM::PRT_RLeg: case ESM::PRT_LLeg:
+                case ESM::PRT_RKnee: case ESM::PRT_LKnee:
+                case ESM::PRT_RAnkle: case ESM::PRT_LAnkle:
+                case ESM::PRT_RFoot: case ESM::PRT_LFoot:
+                    break;
+                default:
+                    return false;
+            }
+        }
         if (priority <= mPartPriorities[type])
             return false;
 
@@ -994,7 +1039,7 @@ namespace MWRender
                 }
             }
         }
-        else if (mViewMode == VM_Normal)
+        else if (mViewMode == VM_Normal && !mVisualOnly)
         {
             WeaponAnimation::addControllers(mNodeMap, mActiveControllers, mObjectRoot.get());
         }
@@ -1211,6 +1256,14 @@ namespace MWRender
     {
         Animation::updatePtr(updated);
         mHeadAnimationTime->updatePtr(updated);
+        if (mImmersiveBody)
+            mImmersiveBody->updatePtr(updated);
+    }
+
+    void NpcAnimation::removeFromScene()
+    {
+        mImmersiveBody = nullptr;
+        ActorAnimation::removeFromScene();
     }
 
     // Remember body parts so we only have to search through the store once for each race/gender/viewmode combination

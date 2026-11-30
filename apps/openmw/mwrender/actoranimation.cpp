@@ -63,9 +63,12 @@ namespace MWRender
     }
 
     ActorAnimation::ActorAnimation(
-        const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem)
-        : Animation(ptr, std::move(parentNode), resourceSystem)
+        const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem,
+        bool visualOnly)
+        : Animation(ptr, std::move(parentNode), resourceSystem, visualOnly)
     {
+        if (visualOnly)
+            return;
         MWWorld::ContainerStore& store = mPtr.getClass().getContainerStore(mPtr);
 
         for (MWWorld::ConstContainerStoreIterator iter = store.cbegin(MWWorld::ContainerStore::Type_Light);

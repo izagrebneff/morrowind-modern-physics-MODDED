@@ -80,7 +80,9 @@ namespace MWRender
         bool mAccurateAiming;
         float mAimingFactor;
 
+        osg::ref_ptr<NpcAnimation> mImmersiveBody;
         void updateNpcBase();
+        void syncImmersiveBody();
 
         NpcType getNpcType() const;
 
@@ -121,7 +123,7 @@ namespace MWRender
          */
         NpcAnimation(const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode,
             Resource::ResourceSystem* resourceSystem, bool disableSounds = false, ViewMode viewMode = VM_Normal,
-            float firstPersonFieldOfView = 55.f);
+            float firstPersonFieldOfView = 55.f, bool visualOnly = false);
         virtual ~NpcAnimation();
 
         void enableHeadAnimation(bool enable) override;
@@ -178,6 +180,7 @@ namespace MWRender
         void setFirstPersonOffset(const osg::Vec3f& offset);
 
         void updatePtr(const MWWorld::Ptr& updated) override;
+        void removeFromScene() override;
 
         /// Get a list of body parts that may be used by an NPC of given race and gender.
         /// @note This is a fixed size list, one list item for each ESM::PartReferenceType, may contain nullptr body
