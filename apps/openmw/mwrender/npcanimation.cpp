@@ -369,6 +369,44 @@ namespace MWRender
         osg::ref_ptr<osg::StateSet> mStateSet;
     };
 
+    // For paired first-person animations, use the world depth buffer rather than
+    // the isolated weapon depth buffer. Keep the opaque-depth pass for effects.
+    class WorldDepthCallback : public osgUtil::RenderBin::DrawCallback
+    {
+    public:
+        WorldDepthCallback()
+        {
+            mDepth = new SceneUtil::AutoDepth;
+            mDepth->setWriteMask(true);
+            mStateSet = new osg::StateSet;
+            mStateSet->setAttributeAndModes(new osg::ColorMask(false, false, false, false), osg::StateAttribute::ON);
+        }
+
+        void drawImplementation(
+            osgUtil::RenderBin* bin, osg::RenderInfo& renderInfo, osgUtil::RenderLeaf*& previous) override
+        {
+            osg::State* state = renderInfo.getState();
+            auto* postProcessor = static_cast<PostProcessor*>(renderInfo.getCurrentCamera()->getUserData());
+            const unsigned int frameId = state->getFrameStamp()->getFrameNumber() % 2;
+            auto primaryFBO = postProcessor->getPrimaryFbo(frameId);
+            primaryFBO->apply(*state);
+            state->applyAttribute(mDepth);
+            bin->drawImplementation(renderInfo, previous);
+
+            postProcessor->getFbo(PostProcessor::FBO_OpaqueDepth, frameId)->apply(*state);
+            osg::ref_ptr<osg::StateSet> restore = bin->getStateSet();
+            bin->setStateSet(mStateSet);
+            bin->drawImplementation(renderInfo, previous);
+            bin->setStateSet(restore);
+            primaryFBO->apply(*state);
+            state->checkGLErrors("after WorldDepthCallback::drawImplementation");
+        }
+
+    private:
+        osg::ref_ptr<osg::Depth> mDepth;
+        osg::ref_ptr<osg::StateSet> mStateSet;
+    };
+
     /// Overrides Field of View to given value for rendering the subgraph.
     /// Must be added as cull callback.
     class OverrideFieldOfViewCallback : public osg::NodeCallback
@@ -382,6 +420,13 @@ namespace MWRender
 
         void operator()(osg::Node* node, osg::NodeVisitor* nv) override
         {
+            // The bin is selected on the update thread from the active animation.
+            // With world depth, the weapon must share the scene projection.
+            if (node->getStateSet() && node->getStateSet()->getBinName() == "BrutalWorldDepth")
+            {
+                traverse(node, nv);
+                return;
+            }
             osgUtil::CullVisitor* cv = static_cast<osgUtil::CullVisitor*>(nv);
             float fov, aspect, zNear, zFar;
             if (cv->getProjectionMatrix()->getPerspective(fov, aspect, zNear, zFar) && std::abs(fov - mFov) > 0.001)
@@ -424,10 +469,18 @@ namespace MWRender
                 osg::ref_ptr<osgUtil::RenderBin> depthClearBin(new osgUtil::RenderBin);
                 depthClearBin->setDrawCallback(new DepthClearCallback());
                 osgUtil::RenderBin::addRenderBinPrototype("DepthClear", depthClearBin);
+                osg::ref_ptr<osgUtil::RenderBin> worldDepthBin(new osgUtil::RenderBin);
+                worldDepthBin->setDrawCallback(new WorldDepthCallback());
+                osgUtil::RenderBin::addRenderBinPrototype("BrutalWorldDepth", worldDepthBin);
                 return true;
             }();
-            mObjectRoot->getOrCreateStateSet()->setRenderBinDetails(
-                RenderBin_FirstPerson, "DepthClear", osg::StateSet::OVERRIDE_RENDERBIN_DETAILS);
+            const bool paired = isPlaying("brutal_backstab_in") || isPlaying("brutal_backstab_out")
+                || isPlaying("brutal_backstab_idle") || isPlaying("brutal_backstab_cancel");
+            auto* stateset = mObjectRoot->getOrCreateStateSet();
+            const char* binName = paired ? "BrutalWorldDepth" : "DepthClear";
+            if (stateset->getBinName() != binName || stateset->getBinNumber() != RenderBin_FirstPerson)
+                stateset->setRenderBinDetails(
+                    RenderBin_FirstPerson, binName, osg::StateSet::OVERRIDE_RENDERBIN_DETAILS);
         }
         else if (osg::StateSet* stateset = mObjectRoot->getStateSet())
             stateset->setRenderBinToInherit();
@@ -707,6 +760,8 @@ namespace MWRender
     osg::Vec3f NpcAnimation::runAnimation(float timepassed)
     {
         osg::Vec3f ret = Animation::runAnimation(timepassed);
+        if (mViewMode == VM_FirstPerson && mObjectRoot)
+            setRenderBin();
 
         mHeadAnimationTime->update(timepassed);
 
