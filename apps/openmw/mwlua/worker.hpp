@@ -4,6 +4,7 @@
 #include <osg/Timer>
 #include <osg/ref_ptr>
 
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
@@ -57,6 +58,8 @@ namespace MWLua
         std::mutex mMutex;
         std::condition_variable mCV;
         std::optional<UpdateRequest> mUpdateRequest;
+        std::chrono::steady_clock::time_point mGcDeadline{};
+        bool mGcBudgetEnabled = false;
         bool mGcRequest = false;
         bool mGcInProgress = false;
         bool mJoinRequest = false;

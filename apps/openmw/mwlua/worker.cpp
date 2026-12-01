@@ -1,5 +1,8 @@
 #include "worker.hpp"
 
+#include <algorithm>
+#include <chrono>
+
 #include "luamanagerimp.hpp"
 
 #include "apps/openmw/profile.hpp"
@@ -60,13 +63,28 @@ namespace MWLua
         const int steps = Settings::lua().mGcStepsPerFrame;
         if (steps <= 0)
             return;
+        const int budget = Settings::lua().mGcBudgetMs;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(budget);
         if (!mThread)
         {
-            mManager.gcStep(steps);
+            if (budget <= 0)
+            {
+                mManager.gcStep(steps);
+                return;
+            }
+            for (int remaining = steps; remaining > 0;)
+            {
+                const int chunk = std::min(remaining, sGcStepSize);
+                remaining -= chunk;
+                if (mManager.gcStep(chunk) || std::chrono::steady_clock::now() >= deadline)
+                    break;
+            }
             return;
         }
         {
             std::lock_guard<std::mutex> lk(mMutex);
+            mGcDeadline = deadline;
+            mGcBudgetEnabled = budget > 0;
             mGcRequest = true;
         }
         mCV.notify_one();
@@ -129,7 +147,7 @@ namespace MWLua
                 }
                 lk.lock();
                 mGcInProgress = false;
-                if (cycleFinished)
+                if (cycleFinished || (mGcBudgetEnabled && std::chrono::steady_clock::now() >= mGcDeadline))
                     mGcRequest = false;
                 if (!mGcRequest)
                 {

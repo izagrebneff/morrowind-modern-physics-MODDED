@@ -1,8 +1,11 @@
 local M = {}
 M.__Content = true
 
-function validateContentChild(v)
-    if not (type(v) == 'table' or v.__type and v.__type.name == 'LuaUi::Element') then
+local rawget, rawset, type = rawget, rawset, type
+local insert, erase = table.insert, table.remove
+
+local function validateContentChild(v)
+    if not (type(v) == 'table' or (type(v) == 'userdata' and v.__type and v.__type.name == 'LuaUi::Element')) then
         error('Content can only contain tables and Elements')
     end
 end
@@ -23,7 +26,7 @@ local function validateIndex(self, index)
     if type(index) ~= 'number' then
         error('Unexpected Content key: ' .. tostring(index))
     end
-    if index < 1 or (#self + 1) < index then
+    if index < 1 or (#self + 1) < index or index % 1 ~= 0 then
         error('Invalid Content index: ' .. tostring(index))
     end
 end
@@ -40,14 +43,14 @@ local methods = {
     insert = function(self, index, value)
         validateIndex(self, index)
         validateContentChild(value)
-        for i = #self, index, -1 do
-            rawset(self, i + 1, rawget(self, i))
-            local name = rawget(self, i + 1).name
+        insert(self, index, value)
+        local names = self.__nameIndex
+        for i = #self, index + 1, -1 do
+            local name = rawget(self, i).name
             if type(name) == 'string' then
-                self.__nameIndex[name] = i + 1
+                names[name] = i
             end
         end
-        rawset(self, index, value)
         if type(value.name) == 'string' then
             self.__nameIndex[value.name] = index
         end
@@ -65,8 +68,14 @@ local methods = {
         return nil
     end,
     add = function(self, value)
-        self:insert(#self + 1, value)
-        return #self
+        validateContentChild(value)
+        local index = #self + 1
+        rawset(self, index, value)
+        local name = value.name
+        if type(name) == 'string' then
+            self.__nameIndex[name] = index
+        end
+        return index
     end,
 }
 M.__index = function(self, key)
@@ -87,14 +96,14 @@ local function remove(self, index)
     if index > #self then
         error('Invalid Content index:' .. tostring(index))
     end
-    for i = index, #self - 1 do
-        local v = rawget(self, i + 1)
-        rawset(self, i, v)
-        if type(v.name) == 'string' then
-            self.__nameIndex[v.name] = i
+    erase(self, index)
+    local names = self.__nameIndex
+    for i = index, #self do
+        local name = rawget(self, i).name
+        if type(name) == 'string' then
+            names[name] = i
         end
     end
-    rawset(self, #self, nil)
 end
 
 local function assign(self, index, value)
@@ -110,6 +119,7 @@ end
 
 M.__newindex = function(self, key, value)
     local index = getIndexFromKey(self, key)
+    validateIndex(self, index)
     if value == nil then
         remove(self, index)
     else

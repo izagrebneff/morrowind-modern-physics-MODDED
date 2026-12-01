@@ -77,3 +77,14 @@ Lua Settings
    state; this setting only controls whether collection happens at all
    (0 disables it). Without a separate thread, it is the amount of garbage
    collection performed each frame.
+
+.. omw-setting::
+   :title: gc budget ms
+   :type: int
+   :range: ≥ 0
+   :default: 0
+
+   Optional soft time budget in milliseconds for explicit incremental garbage collection.
+   Zero preserves the original behavior. A GC step can exceed this budget, and automatic
+   LuaJIT garbage collection remains enabled. Try 2 milliseconds if profiling shows
+   excessive GC overhead; monitor Lua memory usage and revert if memory grows.

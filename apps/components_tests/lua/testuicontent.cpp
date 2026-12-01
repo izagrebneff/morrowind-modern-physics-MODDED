@@ -112,6 +112,26 @@ namespace
         });
     }
 
+    TEST_F(LuaUiContentTest, AppendAndShift)
+    {
+        mLuaState.protectedCall([&](LuaUtil::LuaView& state) {
+            sol::state_view& sol = state.sol();
+            sol["makeContent"] = mNew;
+            EXPECT_NO_THROW(sol.safe_script(R"(
+                local c = makeContent({ { name = 'a' }, { name = 'b' } })
+                assert(c:add({ name = 'c' }) == 3)
+                c:insert(1, { name = 'first' })
+                assert(c:indexOf('a') == 2 and c:indexOf('c') == 4)
+                c['a'] = nil
+                assert(#c == 3 and c:indexOf('b') == 2 and c:indexOf('c') == 3)
+                assert(not pcall(function() c:insert(1.5, {}) end))
+                assert(not pcall(function() c:add(nil) end))
+                assert(not pcall(function() c[9] = {} end))
+                assert(#c == 3)
+                )"));
+        });
+    }
+
     TEST_F(LuaUiContentTest, IndexOf)
     {
         mLuaState.protectedCall([&](LuaUtil::LuaView& state) {
