@@ -2222,7 +2222,8 @@ namespace MWRender
     }
 
     std::optional<Animation::StuckProjectilePlacement> Animation::findStuckProjectilePlacement(
-        VFS::Path::NormalizedView model, const osg::Vec3f& hitPosition, const osg::Vec3f& direction)
+        VFS::Path::NormalizedView model, const osg::Vec3f& hitPosition, const osg::Vec3f& direction,
+        std::string_view preferredBone)
     {
         // Contact tracing adapted from incident201/brutal-morrowind, GPLv3,
         // itself based on sunspotdark/morrowind-modern-physics (eb50a40).
@@ -2243,6 +2244,7 @@ namespace MWRender
         visitor.setTraversalMask(~static_cast<unsigned int>(Mask_Effect));
         mInsert->accept(visitor);
         std::optional<osg::Vec3f> surface;
+        float nearestSurface = std::numeric_limits<float>::max();
         for (const auto& intersection : intersector->getIntersections())
         {
             bool excluded = false;
@@ -2254,8 +2256,20 @@ namespace MWRender
                             excluded = true;
             if (excluded)
                 continue;
-            surface = intersection.getWorldIntersectPoint() * aboveToWorld;
-            break;
+            const osg::Vec3f contact = intersection.getWorldIntersectPoint() * aboveToWorld;
+            if (preferredBone.empty())
+            {
+                surface = contact;
+                break;
+            }
+            // Redirected fatal shots use a surface close to the torso target, not the
+            // first limb encountered along the ray through the ragdoll.
+            const float distance = (contact - hitPosition).length2();
+            if (distance < nearestSurface && distance <= 35.f * 35.f)
+            {
+                nearestSurface = distance;
+                surface = contact;
+            }
         }
         // Never show a floating projectile on a collision-only hit.
         if (!surface)
@@ -2276,7 +2290,9 @@ namespace MWRender
         float closest = std::numeric_limits<float>::max();
         for (const auto& [name, node] : getNodeMap())
         {
-            if (aboveBody.count(node.get()) != 0 || name.find("weapon") != std::string::npos
+            if ((!preferredBone.empty()
+                    && Misc::StringUtils::lowerCase(name) != Misc::StringUtils::lowerCase(preferredBone))
+                || aboveBody.count(node.get()) != 0 || name.find("weapon") != std::string::npos
                 || name.find("shield") != std::string::npos || name.find("arrow") != std::string::npos
                 || name.find("quiver") != std::string::npos || name.find("camera") != std::string::npos
                 || (!bodyBones.empty() && bodyBones.count(Misc::StringUtils::lowerCase(name)) == 0))

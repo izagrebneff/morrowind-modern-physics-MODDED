@@ -1,5 +1,8 @@
 #include "worker.hpp"
 
+#include <algorithm>
+#include <chrono>
+
 #include "luamanagerimp.hpp"
 
 #include "apps/openmw/profile.hpp"
@@ -62,7 +65,17 @@ namespace MWLua
             return;
         if (!mThread)
         {
-            mManager.gcStep(steps);
+            // On the main thread, stop at a small soft time budget instead of
+            // submitting the entire configured amount as one blocking GC call.
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(500);
+            int remaining = steps;
+            do
+            {
+                const int slice = std::min(remaining, sGcStepSize);
+                remaining -= slice;
+                if (mManager.gcStep(slice))
+                    break;
+            } while (remaining > 0 && std::chrono::steady_clock::now() < deadline);
             return;
         }
         {
@@ -120,7 +133,8 @@ namespace MWLua
                 bool cycleFinished = false;
                 try
                 {
-                    cycleFinished = mManager.gcStep(sGcStepSize);
+                    const int configuredSteps = Settings::lua().mGcStepsPerFrame;
+                    cycleFinished = mManager.gcStep(std::min(sGcStepSize, std::max(1, configuredSteps)));
                 }
                 catch (const std::exception& e)
                 {

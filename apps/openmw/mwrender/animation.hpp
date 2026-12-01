@@ -553,7 +553,8 @@ namespace MWRender
             osg::Matrixf mOnBone;
         };
         std::optional<StuckProjectilePlacement> findStuckProjectilePlacement(
-            VFS::Path::NormalizedView model, const osg::Vec3f& hitPosition, const osg::Vec3f& direction);
+            VFS::Path::NormalizedView model, const osg::Vec3f& hitPosition, const osg::Vec3f& direction,
+            std::string_view preferredBone = {});
         void attachStuckProjectile(VFS::Path::NormalizedView model, const StuckProjectilePlacement& placement);
         /// Show a projectile model stuck in a bone, at a transform relative to it. False if there is no such bone.
         bool showStuckProjectile(VFS::Path::NormalizedView model, std::string_view bone, const osg::Matrixf& onBone);

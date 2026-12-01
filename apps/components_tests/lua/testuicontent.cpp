@@ -127,6 +127,27 @@ namespace
         });
     }
 
+    TEST_F(LuaUiContentTest, AppendAndInvalidIndices)
+    {
+        mLuaState.protectedCall([&](LuaUtil::LuaView& state) {
+            sol::state_view& sol = state.sol();
+            sol["makeContent"] = mNew;
+            EXPECT_NO_THROW(sol.safe_script(R"(
+                local content = makeContent({})
+                for i = 1, 100 do
+                    assert(content:add({name = 'item' .. i}) == i)
+                end
+                assert(#content == 100)
+                assert(content:indexOf('item100') == 100)
+                assert(not pcall(function() content:insert(1.5, {}) end))
+                assert(not pcall(function() content[102] = {} end))
+                assert(not pcall(function() content:insert(1, false) end))
+                content['item50'] = nil
+                assert(#content == 99 and content:indexOf('item100') == 99)
+                )"));
+        });
+    }
+
     TEST_F(LuaUiContentTest, BoundsChecks)
     {
         {

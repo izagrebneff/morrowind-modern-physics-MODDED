@@ -11,6 +11,7 @@
 #include <components/esm3/loadcrea.hpp>
 #include <components/esm3/loadnpc.hpp>
 #include <components/settings/values.hpp>
+#include <components/misc/strings/lower.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/world.hpp"
@@ -37,6 +38,17 @@ namespace MWMechanics
         bool hasStats(const MWWorld::Ptr& actor)
         {
             return actor.getType() == ESM::NPC::sRecordId || actor.getType() == ESM::Creature::sRecordId;
+        }
+
+        // Fatal humanoid limb contacts use a torso placement, without changing damage or ammo recovery.
+        bool isLimbBone(std::string_view bone)
+        {
+            const auto name = Misc::StringUtils::lowerCase(bone);
+            for (const std::string_view part : { "clavicle", "upper arm", "upperarm", "forearm",
+                     "hand", "finger", "thigh", "calf", "foot", "toe", "heel" })
+                if (name.find(part) != std::string::npos)
+                    return true;
+            return false;
         }
 
         // Embedded ones stay out of the inventory until notifyDied, which also makes the body lootable.
@@ -277,8 +289,36 @@ namespace MWMechanics
                     flight = osg::Matrixf::transform3x3(receipt.mLocalDirection, *world);
                 }
                 flight.normalize();
-                // Use exactly the same contact tracing as a new arrow fired at a corpse.
-                const auto placement = animation->findStuckProjectilePlacement(model, point, flight);
+                // For fatal limb hits on humanoids, show the recovered projectile in the torso.
+                // All nonfatal and already-dead contact paths retain their original placement.
+                std::string torsoBone;
+                if (actor.getType() == ESM::NPC::sRecordId && isLimbBone(receipt.mBone))
+                {
+                    const auto bones = animation->getSkinnedBones();
+                    for (const std::string_view landmark : { "bip01 spine1", "bip01 spine", "bip01 pelvis" })
+                    {
+                        const auto found = std::find_if(bones.begin(), bones.end(), [&](const auto& bone) {
+                            return Misc::StringUtils::lowerCase(bone.mName) == landmark;
+                        });
+                        if (found == bones.end())
+                            continue;
+                        torsoBone = found->mName;
+                        point = found->mCenter * found->mWorld;
+                        break;
+                    }
+                }
+                auto placement = animation->findStuckProjectilePlacement(model, point, flight, torsoBone);
+                // A ragdoll can lie with its chest parallel to the incoming shot. Try local axes
+                // only for redirected fatal hits; never attach an arrow without a traced surface.
+                if (!placement && !torsoBone.empty())
+                    if (const auto world = animation->getBoneWorldMatrix(torsoBone))
+                        for (const auto& axis : { osg::X_AXIS, osg::Y_AXIS, osg::Z_AXIS })
+                        {
+                            placement = animation->findStuckProjectilePlacement(
+                                model, point, osg::Matrixf::transform3x3(axis, *world), torsoBone);
+                            if (placement)
+                                break;
+                        }
                 if (placement)
                 {
                     if (receipt.mRecoverable)
