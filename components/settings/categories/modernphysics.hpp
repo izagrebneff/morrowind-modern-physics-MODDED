@@ -10,6 +10,16 @@ namespace Settings
     {
         using WithIndex::WithIndex;
 
+        SettingValue<bool> mBloodDecals{ mIndex, "Modern Physics", "blood decals" };
+        SettingValue<bool> mBloodNpcs{ mIndex, "Modern Physics", "blood npcs" };
+        SettingValue<bool> mBloodCreatures{ mIndex, "Modern Physics", "blood creatures" };
+        SettingValue<bool> mBloodRanged{ mIndex, "Modern Physics", "blood ranged" };
+        SettingValue<bool> mBloodUnarmed{ mIndex, "Modern Physics", "blood unarmed" };
+        SettingValue<int> mBloodChanceHealthy{ mIndex, "Modern Physics", "blood chance healthy" };
+        SettingValue<int> mBloodChanceDying{ mIndex, "Modern Physics", "blood chance dying" };
+        SettingValue<int> mBloodSize{ mIndex, "Modern Physics", "blood size" };
+        SettingValue<int> mBloodLimit{ mIndex, "Modern Physics", "blood limit" };
+
         SettingValue<bool> mRecoverableStuckProjectiles{ mIndex, "Modern Physics",
             "recoverable stuck projectiles" };
         // Impact sounds (sounds and their tuning: resources/vfs/modernphysics/impactsounds.yaml).

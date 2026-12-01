@@ -1,6 +1,11 @@
 #include "types.hpp"
 
 #include <array>
+#include <algorithm>
+#include <random>
+#include <components/esm3/loadweap.hpp>
+#include "apps/openmw/mwrender/animation.hpp"
+#include "apps/openmw/mwworld/esmstore.hpp"
 #include <cmath>
 #include <components/misc/mathutil.hpp>
 
@@ -29,6 +34,87 @@
 
 namespace MWLua
 {
+    // Physical blood only; preserve the exclusion rules for Diverse Blood.
+    static bool allowsMeleeBloodDecal(const MWWorld::Ptr& victim)
+    {
+        if (victim.isEmpty() || !victim.getClass().isActor())
+            return false;
+        const auto& texture = victim.getRefData().mMeleeBloodTexture;
+        if (texture == "none" || texture == "tx_blood_energy.dds")
+            return false;
+        std::string model(victim.getClass().getModel(victim).value());
+        std::string id = victim.getClass().isNpc() ? "" : victim.getCellRef().getRefId().serializeText();
+        const auto lower = [](std::string& value) {
+            for (char& c : value)
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        };
+        lower(model);
+        lower(id);
+        const auto slash = model.find_last_of("/\\");
+        if (slash != std::string::npos) model.erase(0, slash + 1);
+        for (const char* token : { "skeleton", "skel_", "skel-", "ghost", "specter", "spectre",
+                 "wraith", "apparition", "spirit", "atronach", "centurion", "automaton", "robot",
+                 "golem", "dwspecter", "dwe_", "dwemer", "atro_", "monarch_frost",
+                 "monarch_flame", "storm_tyrant", "ancestor_greater", "auroran", "morphoid" })
+            if (model.find(token) != std::string::npos || id.find(token) != std::string::npos)
+                return false;
+        return true;
+    }
+
+    static void applyPhysicalBlood(const MWWorld::Ptr& victim, const MWWorld::Ptr& attacker,
+        const ESM::RefId& weaponId, MWMechanics::DamageSourceType sourceType, const osg::Vec3f& hit,
+        float healthBefore, float fatigueBefore)
+    {
+        const auto& cfg = Settings::modernPhysics();
+        if (!cfg.mBloodDecals || !allowsMeleeBloodDecal(victim) || attacker.isEmpty()
+            || victim == MWMechanics::getPlayer())
+            return;
+        if ((victim.getClass().isNpc() && !cfg.mBloodNpcs)
+            || (!victim.getClass().isNpc() && !cfg.mBloodCreatures))
+            return;
+        std::string_view kind = "unarmed";
+        if (sourceType == MWMechanics::DamageSourceType::Ranged)
+        {
+            if (!cfg.mBloodRanged) return;
+            kind = "pierce";
+        }
+        else if (!weaponId.empty())
+        {
+            const auto* weapon = MWBase::Environment::get().getWorld()->getESMStore()->get<ESM::Weapon>().search(weaponId);
+            if (!weapon) return;
+            const auto& type = weapon->mData.mType;
+            if (type == ESM::WeaponType::ShortBladeOneHand || type == ESM::WeaponType::LongBladeOneHand
+                || type == ESM::WeaponType::LongBladeTwoHand || type == ESM::WeaponType::AxeOneHand
+                || type == ESM::WeaponType::AxeTwoHand)
+                kind = "blade";
+            else if (type == ESM::WeaponType::BluntOneHand || type == ESM::WeaponType::BluntTwoClose
+                || type == ESM::WeaponType::BluntTwoWide)
+                kind = "blunt";
+            else if (type == ESM::WeaponType::SpearTwoWide)
+                kind = "pierce";
+            else return;
+        }
+        if (kind == "unarmed" && !cfg.mBloodUnarmed) return;
+        const auto& stats = victim.getClass().getCreatureStats(victim);
+        if (stats.getHealth().getCurrent() >= healthBefore
+            && (kind != "unarmed" || stats.getFatigue().getCurrent() >= fatigueBefore))
+            return;
+        const float fraction = std::clamp(stats.getHealth().getCurrent()
+            / std::max(1.f, stats.getHealth().getBase()), 0.f, 1.f);
+        const float low = std::clamp(static_cast<int>(cfg.mBloodChanceHealthy), 0, 100);
+        const float high = std::max(low, static_cast<float>(std::clamp(static_cast<int>(cfg.mBloodChanceDying), 0, 100)));
+        static thread_local std::mt19937 rng(std::random_device{}());
+        if (std::uniform_real_distribution<float>(0.f, 100.f)(rng) >= low + (high-low)*(1.f-fraction))
+            return;
+        auto* world = MWBase::Environment::get().getWorld();
+        osg::Vec3f eye = attacker.getRefData().getPosition().asVec3();
+        eye.z() += world->getHalfExtents(attacker, true).z() * 1.7f;
+        osg::Vec3f outward = eye - hit;
+        if (outward.normalize() < 1e-4f) return;
+        if (auto* animation = world->getAnimation(victim))
+            animation->addMeleeBlood(hit, outward, kind, false);
+    }
+
     using EquipmentItem = std::variant<std::string, ObjectId>;
     using Equipment = std::map<int, EquipmentItem>;
     static constexpr int sAnySlot = -1;
@@ -521,8 +607,14 @@ namespace MWLua
                     if (attacker)
                         attackerPtr = attacker->ptr();
                     const auto victim = self.ptr();
-                    const bool wasDead = victim.getClass().getCreatureStats(victim).isDead();
+                    const auto& before = victim.getClass().getCreatureStats(victim);
+                    const bool wasDead = before.isDead();
+                    const float healthBefore = before.getHealth().getCurrent();
+                    const float fatigueBefore = before.getFatigue().getCurrent();
                     victim.getClass().onHit(victim, damages, weaponId, attackerPtr, successful, sourceType);
+                    if (!wasDead && successful && hitPosition
+                        && (sourceType == MWMechanics::DamageSourceType::Melee || sourceType == MWMechanics::DamageSourceType::Ranged))
+                        applyPhysicalBlood(victim, attackerPtr, weaponId, sourceType, *hitPosition, healthBefore, fatigueBefore);
                     if (sourceType == MWMechanics::DamageSourceType::Ranged && successful && hitPosition && !ammo.empty())
                         MWMechanics::finishProjectileHit(victim, ammo, *hitPosition,
                             !wasDead && victim.getClass().getCreatureStats(victim).isDead());

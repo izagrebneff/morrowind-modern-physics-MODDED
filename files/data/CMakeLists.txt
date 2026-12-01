@@ -4,6 +4,41 @@ endif()
 
 set(BUILTIN_DATA_FILES
     modernphysics/impactsounds.yaml
+    textures/brutal_dm/blood/blade_01.dds
+    textures/brutal_dm/blood/blade_02.dds
+    textures/brutal_dm/blood/blade_03.dds
+    textures/brutal_dm/blood/blade_04.dds
+    textures/brutal_dm/blood/blade_05.dds
+    textures/brutal_dm/blood/blade_06.dds
+    textures/brutal_dm/blood/blade_07.dds
+    textures/brutal_dm/blood/blade_08.dds
+    textures/brutal_dm/blood/blade_09.dds
+    textures/brutal_dm/blood/blade_10.dds
+    textures/brutal_dm/blood/blunt_01.dds
+    textures/brutal_dm/blood/blunt_02.dds
+    textures/brutal_dm/blood/blunt_03.dds
+    textures/brutal_dm/blood/blunt_04.dds
+    textures/brutal_dm/blood/blunt_05.dds
+    textures/brutal_dm/blood/blunt_06.dds
+    textures/brutal_dm/blood/blunt_07.dds
+    textures/brutal_dm/blood/blunt_08.dds
+    textures/brutal_dm/blood/blunt_09.dds
+    textures/brutal_dm/blood/blunt_10.dds
+    textures/brutal_dm/blood/pierce_01.dds
+    textures/brutal_dm/blood/pierce_02.dds
+    textures/brutal_dm/blood/pierce_03.dds
+    textures/brutal_dm/blood/pierce_04.dds
+    textures/brutal_dm/blood/pierce_05.dds
+    textures/brutal_dm/blood/unarmed_01.dds
+    textures/brutal_dm/blood/unarmed_02.dds
+    textures/brutal_dm/blood/unarmed_03.dds
+    textures/brutal_dm/blood/unarmed_04.dds
+    textures/brutal_dm/blood/unarmed_05.dds
+    textures/brutal_dm/blood/unarmed_06.dds
+    textures/brutal_dm/blood/unarmed_07.dds
+    textures/brutal_dm/blood/unarmed_08.dds
+    textures/brutal_dm/blood/unarmed_09.dds
+    textures/brutal_dm/blood/unarmed_10.dds
     textures/omw_map_color_palette.dds
     textures/omw_menu_scroll_down.dds
     textures/omw_menu_scroll_up.dds

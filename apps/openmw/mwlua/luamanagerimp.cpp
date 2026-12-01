@@ -707,56 +707,10 @@ namespace MWLua
         mEngineEvents.addToQueue(EngineEvents::OnJailTimeServed{ getId(actor), days });
     }
 
-    // Filter for the upcoming surface blood decal renderer. Do not apply this to
-    // vanilla Hit events: other mods still need to receive every attack.
-    static bool allowsMeleeBloodDecal(const MWWorld::Ptr& victim)
-    {
-        if (victim.isEmpty() || !victim.getClass().isActor())
-            return false;
-        const auto& texture = victim.getRefData().mMeleeBloodTexture;
-        if (texture == "none" || texture == "tx_blood_energy.dds")
-            return false;
-        std::string model(victim.getClass().getModel(victim).value());
-        std::string id = victim.getClass().isNpc() ? "" : victim.getCellRef().getRefId().serializeText();
-        const auto lower = [](std::string& value) {
-            for (char& c : value)
-                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-        };
-        lower(model);
-        lower(id);
-        const auto slash = model.find_last_of("/\\");
-        if (slash != std::string::npos) model.erase(0, slash + 1);
-        for (const char* token : { "skeleton", "skel_", "skel-", "ghost", "specter", "spectre",
-                 "wraith", "apparition", "spirit", "atronach", "centurion", "automaton", "robot",
-                 "golem", "dwspecter", "dwe_", "dwemer", "atro_", "monarch_frost",
-                 "monarch_flame", "storm_tyrant", "ancestor_greater", "auroran", "morphoid" })
-            if (model.find(token) != std::string::npos || id.find(token) != std::string::npos)
-                return false;
-        return true;
-    }
-
     void LuaManager::onHit(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, const MWWorld::Ptr& weapon,
         const MWWorld::Ptr& ammo, int attackType, float attackStrength, float attackWindUp, float damage, bool isHealth,
         const osg::Vec3f& hitPos, bool successful, MWMechanics::DamageSourceType sourceType)
     {
-        // Cosmetic only; never change the vanilla Lua Hit event.
-        if (sourceType == MWMechanics::DamageSourceType::Melee && successful && damage > 0.f)
-            Log(Debug::Info) << "[MeleeBlood] Melee event health=" << isHealth
-                << " weapon=" << !weapon.isEmpty() << " damage=" << damage;
-        if (sourceType == MWMechanics::DamageSourceType::Melee && successful && isHealth
-            && damage > 0.f && !weapon.isEmpty() && weapon.getType() == ESM::Weapon::sRecordId
-            && !attacker.isEmpty() && allowsMeleeBloodDecal(victim))
-        {
-            osg::Vec3f outward = attacker.getRefData().getPosition().asVec3()
-                - victim.getRefData().getPosition().asVec3();
-            if (outward.normalize() > 0.f)
-                if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(victim))
-                {
-                    const std::string_view kind = attackType == ESM::Weapon::AT_Chop ? "chop"
-                        : attackType == ESM::Weapon::AT_Slash ? "slash" : "thrust";
-                    animation->addMeleeBlood(hitPos, outward, kind, attackStrength >= 0.8f);
-                }
-        }
         mLua.protectedCall([&](LuaUtil::LuaView& view) {
             sol::table damageTable = view.newTable();
             if (isHealth)

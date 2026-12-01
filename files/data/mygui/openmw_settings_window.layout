@@ -5,6 +5,131 @@
         <Widget type="TabControl" skin="TabControl" position="8 8 368 405" align="Stretch" name="SettingsTab">
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
+                <Property key="Caption" value=" #{OMWEngine:BloodDecalsTab} "/>
+                <Widget type="HBox" position="4 4 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood decals"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsEnabled}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 34 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood npcs"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsNpc}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 64 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood creatures"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsCreature}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 94 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood ranged"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsRanged}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 124 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood unarmed"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsUnarmed}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 158 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsHealthyText">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsHealthy}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood chance healthy"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodDecalsHealthyText"/>
+                        <UserString key="SettingLabelCaption" value="BloodDecalsHealthyValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 207 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsDyingText">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsDying}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood chance dying"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodDecalsDyingText"/>
+                        <UserString key="SettingLabelCaption" value="BloodDecalsDyingValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 256 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsSizeText">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsSize}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="176"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood size"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="25"/>
+                        <UserString key="SettingMax" value="200"/>
+                        <UserString key="SettingLabelWidget" value="BloodDecalsSizeText"/>
+                        <UserString key="SettingLabelCaption" value="BloodDecalsSizeValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 305 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsLimitText">
+                        <Property key="Caption" value="#{OMWEngine:BloodDecalsLimit}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="12"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood limit"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="1"/>
+                        <UserString key="SettingMax" value="12"/>
+                        <UserString key="SettingLabelWidget" value="BloodDecalsLimitText"/>
+                        <UserString key="SettingLabelCaption" value="BloodDecalsLimitValue"/>
+                    </Widget>
+                </Widget>
+            </Widget>
+            <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:Preferences} "/>
                 <Widget type="Widget" position="4 4 352 54" align="Left Top HStretch">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 16" align="Left Top">

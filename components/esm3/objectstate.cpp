@@ -54,7 +54,7 @@ namespace ESM
         while (esm.isNextSub("MBLD"))
         {
             auto record = esm.getHNString("MBLD");
-            if (record.size() <= 350000 && mMeleeBloodRecords.size() < 48)
+            if (record.size() <= 350000 && mMeleeBloodRecords.size() < 256)
                 mMeleeBloodRecords.push_back(std::move(record));
         }
 

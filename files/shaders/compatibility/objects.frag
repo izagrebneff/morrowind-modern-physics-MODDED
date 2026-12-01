@@ -122,16 +122,13 @@ uniform vec4 meleeBloodV[12];
 uniform vec4 meleeBloodPlane[12];
 uniform vec4 meleeBloodColorStyle[12];
 uniform sampler2D meleeBloodTex0;
-uniform sampler2D meleeBloodTex1;
-uniform sampler2D meleeBloodTex2;
-uniform sampler2D meleeBloodTex3;
-
+// Match the CPU atlas: 128px tiles, 2px padding, 8 by 16 tiles.
 vec4 sampleMeleeBlood(vec2 uv, float style)
 {
-    if (style < 0.5) return texture2D(meleeBloodTex0, uv);
-    if (style < 1.5) return texture2D(meleeBloodTex1, uv);
-    if (style < 2.5) return texture2D(meleeBloodTex2, uv);
-    return texture2D(meleeBloodTex3, uv);
+    float index = floor(style + 0.5);
+    vec2 cell = vec2(mod(index, 8.0), floor(index / 8.0));
+    vec2 tileUV = (vec2(2.5) + clamp(uv, 0.0, 1.0) * 123.0) / 128.0;
+    return texture2D(meleeBloodTex0, (cell + tileUV) / vec2(8.0, 16.0));
 }
 
 vec3 applyMeleeBlood(vec3 base)

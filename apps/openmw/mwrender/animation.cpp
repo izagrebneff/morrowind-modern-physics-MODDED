@@ -1,5 +1,8 @@
 #include "animation.hpp"
 #include <sstream>
+#include <charconv>
+#include <cstring>
+#include <osg/Image>
 #include <iomanip>
 #include <locale>
 #include <components/resource/imagemanager.hpp>
@@ -1759,7 +1762,7 @@ namespace MWRender
 
     osg::Texture2D* Animation::getMeleeBloodTexture(unsigned style)
     {
-        if (style >= 35) return nullptr;
+        if (style >= 70) return nullptr;
         static std::map<unsigned, osg::ref_ptr<osg::Texture2D>> textures;
         auto& texture = textures[style];
         if (!texture)
@@ -1771,9 +1774,18 @@ namespace MWRender
                 "textures/brutal_dm/model_blood_tiny.png"
             };
             constexpr const char* magicNames[] = {"fire","frost","shock","poison","damage"};
-            const std::string filename = style < 20
-                ? "textures/brutal_dm/model_blood_" + std::to_string(style+1) + ".png"
-                : "textures/brutal_dm/magic_" + std::string(magicNames[(style-20)/3]) + "_" + std::to_string((style-20)%3+1) + ".png";
+            std::string filename;
+            if (style < 20)
+                filename = "textures/brutal_dm/model_blood_" + std::to_string(style+1) + ".png";
+            else if (style < 35)
+                filename = "textures/brutal_dm/magic_" + std::string(magicNames[(style-20)/3]) + "_" + std::to_string((style-20)%3+1) + ".png";
+            else
+            {
+                const char* category = style < 45 ? "blade" : style < 55 ? "blunt" : style < 60 ? "pierce" : "unarmed";
+                const unsigned index = style < 45 ? style-34 : style < 55 ? style-44 : style < 60 ? style-54 : style-59;
+                filename = "textures/brutal_dm/blood/" + std::string(category) + "_" + (index < 10 ? "0" : "")
+                    + std::to_string(index) + ".dds";
+            }
             VFS::Path::Normalized path(filename);
             if (style < 20 && !mResourceSystem->getVFS()->exists(path))
                 path = VFS::Path::Normalized(legacy[style % 4]);
@@ -1791,6 +1803,43 @@ namespace MWRender
             Log(Debug::Info) << "[MeleeBlood] Loaded texture " << path.value();
         }
         return texture.get();
+    }
+
+    // A fixed atlas preserves the exact random variant on every body part and every later hit.
+    // The individual DDS files are the source; overriding them in a data directory changes the atlas on restart.
+    osg::Texture2D* Animation::getMeleeBloodAtlas()
+    {
+        static osg::ref_ptr<osg::Texture2D> atlas;
+        if (atlas)
+            return atlas.get();
+        constexpr int tile = 128, cols = 8, rows = 16, pad = 2;
+        osg::ref_ptr<osg::Image> image = new osg::Image;
+        image->allocateImage(cols*tile, rows*tile, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+        std::memset(image->data(), 0, static_cast<std::size_t>(cols*rows*tile*tile*4));
+        for (unsigned style = 0; style < 70; ++style)
+        {
+            auto* texture = getMeleeBloodTexture(style);
+            if (!texture || !texture->getImage()) continue;
+            const auto* src = texture->getImage();
+            if (src->s() <= 0 || src->t() <= 0) continue;
+            for (int y = pad; y < tile-pad; ++y)
+                for (int x = pad; x < tile-pad; ++x)
+                {
+                    const unsigned sx = static_cast<unsigned>((x-pad)*src->s()/(tile-2*pad));
+                    const unsigned sy = static_cast<unsigned>((y-pad)*src->t()/(tile-2*pad));
+                    const auto color = src->getColor(sx, sy);
+                    auto* dst = image->data(static_cast<int>(style%cols)*tile+x, static_cast<int>(style/cols)*tile+y);
+                    for (int c = 0; c < 4; ++c)
+                        dst[c] = static_cast<unsigned char>(std::clamp(color[c], 0.f, 1.f)*255.f + .5f);
+                }
+        }
+        atlas = new osg::Texture2D(image);
+        atlas->setResizeNonPowerOfTwoHint(false);
+        atlas->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+        atlas->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+        atlas->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+        atlas->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+        return atlas.get();
     }
 
     bool Animation::addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
@@ -1854,7 +1903,7 @@ namespace MWRender
                 std::size_t count;
                 std::string color;
                 if (!(in >> part >> ordinal >> fingerprint >> style >> std::quoted(color) >> count)
-                    || style >= 35 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
+                    || style >= 70 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
                 auto selected = std::find_if(surfaces.begin(), surfaces.end(), [&](const Surface& surface) {
                     return surface.part == part && surface.ordinal == ordinal && surface.fingerprint == fingerprint;
                 });
@@ -1880,37 +1929,12 @@ namespace MWRender
             const int firstUnit = manager.reserveGlobalTextureUnits(Shader::ShaderManager::Slot::MeleeBloodTextures, 4);
             for (auto& [surface, wounds] : grouped)
             {
-                // Four ordinary sampler2D bindings, exactly as in the working build.
-                // Keep a palette per drawable; all 20 files are eligible across hits and body parts.
-                std::vector<unsigned> palette;
-                const auto category = [](unsigned style) { return style < 20 ? 0u : 1u+(style-20)/3; };
-                for (auto it = wounds.rbegin(); it != wounds.rend(); ++it)
-                {
-                    const unsigned style = static_cast<unsigned>(it->colorStyle.w());
-                    if (palette.size() < 4 && getMeleeBloodTexture(style)
-                        && std::none_of(palette.begin(), palette.end(), [&](unsigned p) { return category(p)==category(style); }))
-                        palette.push_back(style);
-                }
-                for (auto it = wounds.rbegin(); it != wounds.rend() && palette.size() < 4; ++it)
-                {
-                    const unsigned style = static_cast<unsigned>(it->colorStyle.w());
-                    if (std::find(palette.begin(), palette.end(), style)==palette.end() && getMeleeBloodTexture(style))
-                        palette.push_back(style);
-                }
-                if (palette.empty()) continue;
                 std::erase_if(wounds, [&](const MaterialBloodWound& wound) {
-                    const unsigned style = static_cast<unsigned>(wound.colorStyle.w());
-                    return std::none_of(palette.begin(), palette.end(), [&](unsigned p){return category(p)==category(style);});
+                    return getMeleeBloodTexture(static_cast<unsigned>(wound.colorStyle.w())) == nullptr;
                 });
                 if (wounds.empty()) continue;
-                for (auto& wound : wounds)
-                {
-                    const unsigned style = static_cast<unsigned>(wound.colorStyle.w());
-                    auto slot = std::find(palette.begin(), palette.end(), style);
-                    if (slot == palette.end())
-                        slot = std::find_if(palette.begin(), palette.end(), [&](unsigned p){return category(p)==category(style);});
-                    wound.colorStyle.w() = static_cast<float>(std::distance(palette.begin(), slot));
-                }
+                auto* atlas = getMeleeBloodAtlas();
+                if (!atlas) continue;
                 const auto* program = bloodBaseProgram(*surface);
                 if (!program)
                 {
@@ -1947,13 +1971,8 @@ namespace MWRender
                 state->addUniform(plane, flags);
                 state->addUniform(colors, flags);
                 state->addUniform(new osg::Uniform("meleeBloodCount", static_cast<int>(wounds.size())), flags);
-                for (unsigned i = 0; i < 4; ++i)
-                {
-                    auto* texture = getMeleeBloodTexture(palette[i % palette.size()]);
-                    state->setTextureAttributeAndModes(firstUnit + i, texture, flags);
-                    state->addUniform(new osg::Uniform(("meleeBloodTex" + std::to_string(i)).c_str(),
-                        firstUnit + static_cast<int>(i)), flags);
-                }
+                state->setTextureAttributeAndModes(firstUnit, atlas, flags);
+                state->addUniform(new osg::Uniform("meleeBloodTex0", firstUnit), flags);
                 drawable->setStateSet(state);
                 mMeleeBloodMaterials.push_back({drawable, base, state});
                 for (const auto& wound : wounds) newestApplied |= wound.newest;
@@ -2046,42 +2065,99 @@ namespace MWRender
                 visitor.collect(mObjectRoot.get());
             }
             const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
-            SceneUtil::DecalProjector::Result best;
-            Surface* selected = nullptr;
+            const bool magical = magicType >= 0;
+            osg::Vec3d normal(outward);
+            if (normal.normalize() < 1e-8) return false;
+            auto tangent = osg::Vec3d(0, 0, 1) ^ normal;
+            const double scale = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodSize), 25, 200) / 100.;
+            const double size = magical ? 27. * (power ? 1.2 : 1.)
+                : (kind == "pierce" ? 14. : kind == "blade" ? 22. : kind == "blunt" ? 24. : 17.) * scale;
             std::vector<std::pair<Surface*, std::vector<osg::Vec3d>>> snapshots;
-            auto tangent = osg::Vec3d(0, 0, 1) ^ osg::Vec3d(outward);
-            if (kind == "chop")
-                tangent = osg::Vec3d(0, 0, 1);
-            const double size = (magicType >= 0 ? 27. : kind == "slash" || kind == "chop" ? 15. : 24.) * (power ? 1.20 + (magicType < 0 ? .15 : 0.) : 1.);
+            osg::BoundingBox bounds;
             for (auto& surface : surfaces)
             {
                 const auto geometry = posed(surface, bones);
                 if (!geometry) continue;
                 const auto* vertices = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray());
-                if (!vertices) continue;
-                std::vector<osg::Vec3d> world(vertices->begin(), vertices->end());
-                auto projection = SceneUtil::DecalProjector::project(world, surface.triangles,
-                    osg::Vec3d(position), osg::Vec3d(outward), tangent, size, size, magicType >= 0 ? 12. : 4., magicType >= 0 ? 65. : 16.);
-                if (!projection.vertices.empty() && projection.distance < best.distance)
+                if (!vertices || vertices->empty()) continue;
+                for (const auto& vertex : *vertices) bounds.expandBy(vertex);
+                snapshots.emplace_back(&surface, std::vector<osg::Vec3d>(vertices->begin(), vertices->end()));
+            }
+            if (!bounds.valid()) return false;
+            const double reach = std::clamp(static_cast<double>(bounds.radius())*1.6, 32., 240.);
+            const osg::Vec3d rayOrigin = osg::Vec3d(position) + normal*reach;
+            const osg::Vec3d ray = -normal;
+            osg::Vec3d contact(position), contactNormal(normal);
+            Surface* selected = nullptr;
+            double first = std::numeric_limits<double>::infinity();
+            if (!magical)
+                for (const auto& [surface, world] : snapshots)
+                    for (const auto& tri : surface->triangles)
+                    {
+                        if (tri[0]>=world.size() || tri[1]>=world.size() || tri[2]>=world.size()) continue;
+                        const auto& p = world[tri[0]];
+                        const auto e1 = world[tri[1]]-p, e2 = world[tri[2]]-p;
+                        const auto h = ray ^ e2;
+                        const double det = e1*h;
+                        if (std::abs(det)<1e-9) continue;
+                        const auto delta = rayOrigin-p;
+                        const double u = (delta*h)/det;
+                        if (u<0 || u>1) continue;
+                        const auto q = delta ^ e1;
+                        const double v = (ray*q)/det;
+                        if (v<0 || u+v>1) continue;
+                        const double t = (e2*q)/det;
+                        if (t<0 || t>2*reach || t>=first) continue;
+                        auto n = e1 ^ e2;
+                        if (n.normalize()<1e-8) continue;
+                        if (n*normal<0) n=-n;
+                        first=t;
+                        contact=rayOrigin+ray*t;
+                        contactNormal=n;
+                        selected=surface;
+                    }
+            if (magical)
+            {
+                // Existing elemental scorch/frost/etc. marks are not blood.
+                SceneUtil::DecalProjector::Result best;
+                for (const auto& [surface, world] : snapshots)
                 {
-                    best = std::move(projection);
-                    selected = &surface;
+                    auto projection = SceneUtil::DecalProjector::project(world, surface->triangles,
+                        osg::Vec3d(position), normal, tangent, size, size, 12., 65.);
+                    if (!projection.vertices.empty() && projection.distance < best.distance)
+                    {
+                        best=std::move(projection);
+                        selected=surface;
+                    }
                 }
-                snapshots.emplace_back(&surface, std::move(world));
+                if (selected) { contact=best.point; contactNormal=best.normal; }
             }
             if (!selected)
             {
-                Log(Debug::Info) << "[MeleeBlood] Projection rejected: candidate surfaces=" << surfaces.size()
-                    << " hit=(" << position.x() << "," << position.y() << "," << position.z() << ")";
+                Log(Debug::Verbose) << "[MeleeBlood] No posed surface on hit ray";
                 return false;
             }
+            // The very same normal, tangent, origin and dimensions are used on all meshes.
+            tangent = osg::Vec3d(0,0,1) ^ contactNormal;
+            if (tangent.normalize()<1e-8) tangent.set(1,0,0);
             auto& records = mPtr.getRefData().mMeleeBloodRecords;
             static thread_local std::mt19937 rng(std::random_device{}());
             constexpr const char* magicColors[] = {"magic_fire","magic_frost","magic_shock","magic_poison","magic_damage"};
-            const unsigned style = magicType >= 0 ? 20 + magicType*3 + std::uniform_int_distribution<unsigned>(0,2)(rng)
-                : std::uniform_int_distribution<unsigned>(0,19)(rng);
+            const unsigned firstStyle = kind == "blade" ? 35 : kind == "blunt" ? 45 : kind == "pierce" ? 55
+                : kind == "unarmed" ? 60 : 35;
+            const unsigned style = magical ? 20 + magicType*3 + std::uniform_int_distribution<unsigned>(0,2)(rng)
+                : firstStyle + std::uniform_int_distribution<unsigned>(0,kind == "pierce" ? 4 : 9)(rng);
             const std::string color = magicType >= 0 ? magicColors[magicType] : mPtr.getRefData().mMeleeBloodTexture;
             if (!getMeleeBloodTexture(style)) return false;
+            const auto groupOf = [](const std::string& record) -> std::uint64_t {
+                const auto pos = record.rfind(" @");
+                if (pos == std::string::npos) return 0;
+                std::uint64_t result = 0;
+                const auto parsed = std::from_chars(record.data()+pos+2, record.data()+record.size(), result);
+                return parsed.ec == std::errc{} && parsed.ptr == record.data()+record.size() ? result : 0;
+            };
+            std::uint64_t group = 1;
+            for (const auto& record : records) group = std::max(group, groupOf(record)+1);
             const auto save = [&](const Surface& surface, const SceneUtil::DecalProjector::Result& projection) {
                 if (projection.vertices.empty()) return;
                 std::ostringstream saved;
@@ -2093,33 +2169,47 @@ namespace MWRender
                     saved << ' ' << v.indices[0] << ' ' << v.indices[1] << ' ' << v.indices[2]
                         << ' ' << v.weights.x() << ' ' << v.weights.y() << ' ' << v.weights.z()
                         << ' ' << v.uv.x() << ' ' << v.uv.y();
+                saved << " @" << group;
                 records.push_back(saved.str());
             };
-            // One texture, one world-space projection frame for every intersected body mesh.
-            // The initial hit remains unchanged; only neighboring geometry receives continuation UVs.
             unsigned fragments = 0;
-            for (const auto& [surface, world] : snapshots)
-            {
-                if (surface == selected) continue;
-                auto continuation = SceneUtil::DecalProjector::project(world, surface->triangles,
-                    best.point, best.normal, tangent, size, size, magicType >= 0 ? 7. : 4., size*.72, true);
-                if (continuation.vertices.empty()) continue;
-                save(*surface, continuation);
+            const auto projectSurface = [&](Surface* surface, const std::vector<osg::Vec3d>& world) {
+                auto projection = SceneUtil::DecalProjector::project(world, surface->triangles,
+                    contact, contactNormal, tangent, size, size, magical ? 7. : 5., size*.8, true);
+                if (projection.vertices.empty()) return;
+                save(*surface, projection);
                 ++fragments;
-            }
-            save(*selected, best);
-            Log(Debug::Info) << "[MeleeBlood] Shared projection fragments=" << fragments+1;
-            // Keep independent budgets for physical and magical records, using the same save subrecord.
+            };
+            for (const auto& [surface, world] : snapshots)
+                if (surface != selected) projectSurface(surface, world);
+            for (const auto& [surface, world] : snapshots)
+                if (surface == selected) projectSurface(surface, world);
+            if (!fragments) return false;
+            Log(Debug::Verbose) << "[MeleeBlood] Shared projection fragments=" << fragments;
             const auto isMagic = [](const std::string& record) {
                 std::istringstream stream(record);
                 int part; unsigned ordinal, style; std::uint64_t fingerprint;
-                return (stream >> part >> ordinal >> fingerprint >> style) && style >= 20;
+                return (stream >> part >> ordinal >> fingerprint >> style) && style >= 20 && style < 35;
             };
-            const bool magical = magicType >= 0;
-            while (std::count_if(records.begin(), records.end(), [&](const auto& r){return isMagic(r)==magical;}) > 24)
+            const unsigned limit = magical ? 12 : std::clamp(static_cast<int>(Settings::modernPhysics().mBloodLimit), 1, 12);
+            const auto countGroups = [&]() {
+                std::set<std::uint64_t> ids;
+                unsigned legacy = 0;
+                for (const auto& record : records)
+                    if (isMagic(record)==magical)
+                    {
+                        const auto id = groupOf(record);
+                        if (id) ids.insert(id); else ++legacy;
+                    }
+                return ids.size()+legacy;
+            };
+            while (countGroups() > limit || records.size() > 256)
             {
-                const auto oldest = std::find_if(records.begin(), records.end(), [&](const auto& r){return isMagic(r)==magical;});
-                records.erase(oldest);
+                auto oldest = std::find_if(records.begin(), records.end(), [&](const auto& r){return isMagic(r)==magical;});
+                if (oldest == records.end()) oldest=records.begin();
+                const auto id = groupOf(*oldest);
+                if (id) std::erase_if(records, [&](const auto& r){return groupOf(r)==id;});
+                else records.erase(oldest);
             }
             mPtr.getRefData().setChanged(true);
             return restoreMeleeBlood();

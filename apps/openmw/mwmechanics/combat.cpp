@@ -808,25 +808,23 @@ namespace MWMechanics
             result = target;
         }
 
-        // This hit position is currently used for spawning the blood effect.
-        // Morrowind does this elsewhere, but roughly at the same time
-        // and it would be hard to track the original hit results outside of this function
-        // without code duplication
-        // The idea is to use a random point on a plane in front of the target
-        // that is defined by its width and height
+        // Keep vanilla target selection and damage. Replace the random cosmetic point with the aim ray.
         if (!result.isEmpty())
         {
-            osg::Vec3f resultPos(result.getRefData().getPosition().asVec3());
-            osg::Vec3f dirToActor = actorPos - resultPos;
-            dirToActor.normalize();
-
-            hitPos = resultPos + dirToActor * world->getHalfExtents(result).y();
-            // -25% to 25% of width
-            float xOffset = Misc::Rng::deviate(0.f, 0.25f, world->getPrng());
-            // 20% to 100% of height
-            float zOffset = Misc::Rng::deviate(0.6f, 0.4f, world->getPrng());
-            hitPos.x() += world->getHalfExtents(result).x() * 2.f * xOffset;
-            hitPos.z() += world->getHalfExtents(result).z() * 2.f * zOffset;
+            const osg::Vec3f targetPos = result.getRefData().getPosition().asVec3();
+            osg::Vec3f center = targetPos;
+            center.z() += world->getHalfExtents(result, true).z();
+            osg::Vec3f aim = center - actorEyePos;
+            if (actor == getPlayer())
+            {
+                const float horizontal = std::sqrt(std::max(0.f, 1.f-actorVerticalAngle*actorVerticalAngle));
+                aim = actorDirXY * horizontal;
+                aim.z() = actorVerticalAngle;
+            }
+            if (aim.normalize() > 1e-4f)
+                hitPos = actorEyePos + aim * std::max(0.f, (center-actorEyePos)*aim);
+            else
+                hitPos = center;
         }
 
         return std::make_pair(result, hitPos);
