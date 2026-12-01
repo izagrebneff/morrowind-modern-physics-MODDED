@@ -80,7 +80,7 @@ namespace MWLua
         }
         else if (!weaponId.empty())
         {
-            const auto* weapon = MWBase::Environment::get().getWorld()->getESMStore()->get<ESM::Weapon>().search(weaponId);
+            const auto* weapon = MWBase::Environment::get().getWorld()->getStore().get<ESM::Weapon>().search(weaponId);
             if (!weapon) return;
             const auto& type = weapon->mData.mType;
             if (type == ESM::WeaponType::ShortBladeOneHand || type == ESM::WeaponType::LongBladeOneHand
