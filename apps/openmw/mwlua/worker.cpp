@@ -133,8 +133,8 @@ namespace MWLua
                 bool cycleFinished = false;
                 try
                 {
-                    const int configuredSteps = Settings::lua().mGcStepsPerFrame;
-                    cycleFinished = mManager.gcStep(std::min(sGcStepSize, std::max(1, configuredSteps)));
+                    // Keep the worker slice independent of live settings changes on the main thread.
+                    cycleFinished = mManager.gcStep(sGcStepSize);
                 }
                 catch (const std::exception& e)
                 {
