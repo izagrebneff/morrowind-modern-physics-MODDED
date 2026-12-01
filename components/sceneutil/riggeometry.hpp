@@ -6,6 +6,7 @@
 #include <osg/Matrixf>
 
 #include <string_view>
+#include <map>
 #include <functional>
 #include <optional>
 #include <osg/Vec3d>
@@ -48,6 +49,19 @@ namespace SceneUtil
             osg::BoundingSpheref mBoundSphere;
             osg::Matrixf mInvBindMatrix;
         };
+
+        // Per-instance pose overrides for procedural cuts; never alter shared influence data.
+        struct BonePoseOverride
+        {
+            std::string anchor;
+            osg::Matrixf relative;
+            Bone* anchorNode = nullptr;
+        };
+        using BonePoseOverrides = std::map<std::string, BonePoseOverride>;
+        void setBonePoseOverrides(BonePoseOverrides overrides);
+        void clearBonePoseOverrides();
+        std::vector<std::string> getInfluencingBoneNames() const;
+        std::vector<unsigned short> getVerticesInfluencedBy(std::string_view bone) const;
 
         using BoneWeight = std::pair<size_t, float>;
         using BoneWeights = std::vector<BoneWeight>;
@@ -130,6 +144,8 @@ namespace SceneUtil
         };
         osg::ref_ptr<InfluenceData> mData;
         std::vector<Bone*> mNodes;
+        BonePoseOverrides mBonePoseOverrides;
+        osg::Matrixf getBoneMatrix(std::size_t index) const;
 
         unsigned int mLastFrameNumber{ 0 };
         bool mBoundsFirstFrame{ true };

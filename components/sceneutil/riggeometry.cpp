@@ -244,6 +244,47 @@ namespace SceneUtil
         return out;
     }
 
+    void RigGeometry::setBonePoseOverrides(BonePoseOverrides overrides)
+    {
+        mBonePoseOverrides=std::move(overrides);
+        mSkeleton=nullptr;mNodes.clear();mBoundsFirstFrame=true;mLastFrameNumber=0;
+        for (auto& pose : mBloodSkinPoses) pose.reset();
+    }
+
+    void RigGeometry::clearBonePoseOverrides()
+    {
+        if(mBonePoseOverrides.empty())return;
+        mBonePoseOverrides.clear();
+        mSkeleton=nullptr;mNodes.clear();mBoundsFirstFrame=true;mLastFrameNumber=0;
+        for (auto& pose : mBloodSkinPoses) pose.reset();
+    }
+
+    std::vector<std::string> RigGeometry::getInfluencingBoneNames() const
+    {
+        std::vector<std::string> result;
+        if(mData)for(const auto& bone:mData->mBones)result.push_back(bone.mName);
+        return result;
+    }
+
+    std::vector<unsigned short> RigGeometry::getVerticesInfluencedBy(std::string_view name) const
+    {
+        std::vector<unsigned short> result;
+        if(!mData)return result;
+        for(const auto& [influences,vertices]:mData->mInfluences)
+            for(const auto& [index,weight]:influences)
+                if(weight>0.f && Misc::StringUtils::ciEqual(mData->mBones[index].mName,name))
+                {result.insert(result.end(),vertices.begin(),vertices.end());break;}
+        return result;
+    }
+
+    osg::Matrixf RigGeometry::getBoneMatrix(std::size_t index) const
+    {
+        auto found=mBonePoseOverrides.find(mData->mBones[index].mName);
+        if(found!=mBonePoseOverrides.end() && found->second.anchorNode)
+            return found->second.relative * found->second.anchorNode->mMatrixInSkeletonSpace;
+        return mNodes[index]->mMatrixInSkeletonSpace;
+    }
+
     bool RigGeometry::initFromParentSkeleton(osg::NodeVisitor* nv)
     {
         const osg::NodePath& path = nv->getNodePath();
@@ -279,6 +320,8 @@ namespace SceneUtil
                 Log(Debug::Error) << "Error: RigGeometry did not find bone " << info.mName;
         }
 
+        for (auto& [name, pose] : mBonePoseOverrides)
+            pose.anchorNode = mSkeleton->getBone(pose.anchor);
         return true;
     }
 
@@ -324,7 +367,7 @@ namespace SceneUtil
         for (osg::Matrixf& boneMat : boneMatrices)
         {
             if (*bone != nullptr)
-                boneMat = boneInfo->mInvBindMatrix * (*bone)->mMatrixInSkeletonSpace;
+                boneMat = boneInfo->mInvBindMatrix * getBoneMatrix(static_cast<std::size_t>(std::distance(mNodes.cbegin(), bone)));
             ++bone;
             ++boneInfo;
         }
@@ -435,7 +478,7 @@ namespace SceneUtil
                 continue;
 
             osg::BoundingSpheref bs = info.mBoundSphere;
-            transformBoundingSphere(bone->mMatrixInSkeletonSpace * transform, bs);
+            transformBoundingSphere(getBoneMatrix(index - 1) * transform, bs);
             box.expandBy(bs);
         }
 
