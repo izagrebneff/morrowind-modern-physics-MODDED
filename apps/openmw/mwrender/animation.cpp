@@ -2038,6 +2038,69 @@ namespace MWRender
         projectMeleeBlood(contact, direction, "magic", strong, type);
     }
 
+    unsigned Animation::findFatalCutRegion(const osg::Vec3f& position, const osg::Vec3f& outward)
+    {
+        const auto* npc = dynamic_cast<const NpcAnimation*>(this);
+        if (!npc || !mObjectRoot) return 0;
+        osg::Vec3d normal(outward);
+        if (normal.normalize() < 1e-8) return 0;
+        const osg::Vec3d origin = osg::Vec3d(position) + normal * 45.;
+        const osg::Vec3d ray = -normal;
+        const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
+        double first = 90.;
+        int selected = -1;
+        for (int part = 0; part < ESM::PRT_Count; ++part)
+        {
+            if (part == ESM::PRT_Weapon || part == ESM::PRT_Shield || part == ESM::PRT_Hair)
+                continue;
+            const auto* holder = npc->getPart(static_cast<ESM::PartReferenceType>(part));
+            if (!holder) continue;
+            std::vector<Surface> surfaces;
+            SurfacesVisitor visitor(surfaces, part, {});
+            visitor.collect(holder->getNode().get());
+            for (const auto& surface : surfaces)
+            {
+                const auto geometry = posed(surface, bones);
+                if (!geometry) continue;
+                const auto* vertices = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray());
+                if (!vertices) continue;
+                for (const auto& tri : surface.triangles)
+                {
+                    if (tri[0]>=vertices->size() || tri[1]>=vertices->size() || tri[2]>=vertices->size()) continue;
+                    const osg::Vec3d p((*vertices)[tri[0]]);
+                    const osg::Vec3d e1 = osg::Vec3d((*vertices)[tri[1]]) - p;
+                    const osg::Vec3d e2 = osg::Vec3d((*vertices)[tri[2]]) - p;
+                    const auto h = ray ^ e2;
+                    const double det = e1*h;
+                    if (std::abs(det)<1e-9) continue;
+                    const auto delta = origin-p;
+                    const double u = (delta*h)/det;
+                    if (u<0 || u>1) continue;
+                    const auto q = delta ^ e1;
+                    const double v = (ray*q)/det;
+                    if (v<0 || u+v>1) continue;
+                    const double t = (e2*q)/det;
+                    if (t<0 || t>=first) continue;
+                    first=t; selected=part;
+                }
+            }
+        }
+        // Reject distant collision-only hits instead of choosing a random limb.
+        if (selected < 0 || std::abs(first-45.) > 30.) return 0;
+        switch (selected)
+        {
+            case ESM::PRT_Head: case ESM::PRT_Neck: return 16;
+            case ESM::PRT_Cuirass: case ESM::PRT_Groin: case ESM::PRT_Skirt: return 32;
+            case ESM::PRT_LHand: case ESM::PRT_LWrist: case ESM::PRT_LForearm:
+            case ESM::PRT_LUpperarm: case ESM::PRT_LPauldron: return 4;
+            case ESM::PRT_RHand: case ESM::PRT_RWrist: case ESM::PRT_RForearm:
+            case ESM::PRT_RUpperarm: case ESM::PRT_RPauldron: return 8;
+            case ESM::PRT_LFoot: case ESM::PRT_LAnkle: case ESM::PRT_LKnee: case ESM::PRT_LLeg: return 1;
+            case ESM::PRT_RFoot: case ESM::PRT_RAnkle: case ESM::PRT_RKnee: case ESM::PRT_RLeg: return 2;
+            default: return 0;
+        }
+    }
+
     bool Animation::projectMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
         std::string_view kind, bool power, int magicType)
     {

@@ -498,6 +498,8 @@ namespace MWRender
         /// For ragdolls: where a bone is (world matrix), and putting it somewhere. Only bones no animation drives
         /// stay where they're put (see stopAllAnimations).
         std::optional<osg::Matrixf> getBoneWorldMatrix(std::string_view bone) const;
+        // Returns a single validated region (1/2 legs, 4/8 arms, 16 head, 32 torso), or zero.
+        unsigned findFatalCutRegion(const osg::Vec3f& position, const osg::Vec3f& outward);
         bool addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
             std::string_view kind, bool power);
         bool projectMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,

@@ -75,6 +75,7 @@ namespace MWMechanics
         // event, keyed by attacker, until damage is actually applied.
         std::deque<std::pair<ESM::RefNum, float>> mPendingMeleeSwingSides;
         std::vector<std::pair<std::string, osg::Matrixf>> mRagdollPose;
+        unsigned mFatalCutRegion = 0;
         std::vector<StuckProjectile> mStuckProjectiles;
         std::deque<PendingProjectileHit> mPendingProjectileHits;
         std::optional<PendingProjectileHit> mFatalProjectile;
@@ -287,6 +288,8 @@ namespace MWMechanics
 
         /// Where a dead body's ragdoll bones lie (world matrices; so it lies the same after loading, or coming back
         /// to it). Parents first.
+        unsigned getFatalCutRegion() const { return mFatalCutRegion; }
+        void setFatalCutRegion(unsigned region) { mFatalCutRegion = region; }
         void setRagdollPose(std::vector<std::pair<std::string, osg::Matrixf>>&& pose)
         {
             mRagdollPose = std::move(pose);

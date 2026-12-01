@@ -130,6 +130,91 @@
                 </Widget>
             </Widget>
             <Widget type="TabItem">
+                <Property key="Caption" value=" #{OMWEngine:DismemberTab} "/>
+                <Widget type="HBox" position="4 4 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismemberment"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:DismemberEnabled}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 40 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="DismemberHeadText">
+                        <Property key="Caption" value="#{OMWEngine:DismemberHead}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismember head"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="DismemberHeadText"/>
+                        <UserString key="SettingLabelCaption" value="DismemberHeadValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 89 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="DismemberArmsText">
+                        <Property key="Caption" value="#{OMWEngine:DismemberArms}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismember arms"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="DismemberArmsText"/>
+                        <UserString key="SettingLabelCaption" value="DismemberArmsValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 138 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="DismemberLegsText">
+                        <Property key="Caption" value="#{OMWEngine:DismemberLegs}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismember legs"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="DismemberLegsText"/>
+                        <UserString key="SettingLabelCaption" value="DismemberLegsValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 187 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="DismemberTorsoText">
+                        <Property key="Caption" value="#{OMWEngine:DismemberTorso}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismember torso"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="DismemberTorsoText"/>
+                        <UserString key="SettingLabelCaption" value="DismemberTorsoValue"/>
+                    </Widget>
+                </Widget>
+            </Widget>
+            <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:Preferences} "/>
                 <Widget type="Widget" position="4 4 352 54" align="Left Top HStretch">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 16" align="Left Top">

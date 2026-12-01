@@ -19,6 +19,11 @@ namespace Settings
         SettingValue<int> mBloodChanceDying{ mIndex, "Modern Physics", "blood chance dying" };
         SettingValue<int> mBloodSize{ mIndex, "Modern Physics", "blood size" };
         SettingValue<int> mBloodLimit{ mIndex, "Modern Physics", "blood limit" };
+        SettingValue<bool> mDismemberment{ mIndex, "Modern Physics", "dismemberment" };
+        SettingValue<int> mDismemberHead{ mIndex, "Modern Physics", "dismember head" };
+        SettingValue<int> mDismemberArms{ mIndex, "Modern Physics", "dismember arms" };
+        SettingValue<int> mDismemberLegs{ mIndex, "Modern Physics", "dismember legs" };
+        SettingValue<int> mDismemberTorso{ mIndex, "Modern Physics", "dismember torso" };
 
         SettingValue<bool> mRecoverableStuckProjectiles{ mIndex, "Modern Physics",
             "recoverable stuck projectiles" };

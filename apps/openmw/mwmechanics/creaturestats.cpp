@@ -263,6 +263,7 @@ namespace MWMechanics
 
     void CreatureStats::resurrect()
     {
+        mFatalCutRegion = 0;
         if (mDead)
         {
             mDynamic[0].setCurrent(mDynamic[0].getBase());
@@ -543,6 +544,7 @@ namespace MWMechanics
         state.mLevel = mLevel;
         state.mDeathAnimation = mDeathAnimation;
         state.mTimeOfDeath = mTimeOfDeath.toEsm();
+        state.mFatalCutRegion = mDead ? mFatalCutRegion : 0;
         state.mRagdoll.clear();
         for (const auto& [bone, matrix] : mRagdollPose)
         {
@@ -617,6 +619,7 @@ namespace MWMechanics
         mLevel = state.mLevel;
         mDeathAnimation = state.mDeathAnimation;
         mTimeOfDeath = MWWorld::TimeStamp(state.mTimeOfDeath);
+        mFatalCutRegion = mDead ? state.mFatalCutRegion : 0;
         mRagdollPose.clear();
         for (const ESM::CreatureStats::RagdollBone& bone : state.mRagdoll)
         {

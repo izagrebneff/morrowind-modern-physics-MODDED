@@ -196,6 +196,10 @@ namespace ESM
             esm.getHNOT(mMissingACDT, "NOAC");
         }
 
+        mFatalCutRegion = 0;
+        esm.getHNOT(mFatalCutRegion, "FCUT");
+        if (!mDead || (mFatalCutRegion != 1 && mFatalCutRegion != 2 && mFatalCutRegion != 4
+            && mFatalCutRegion != 8 && mFatalCutRegion != 16 && mFatalCutRegion != 32)) mFatalCutRegion = 0;
         mRagdoll.clear();
         while (esm.isNextSub("RAGB"))
         {
@@ -329,6 +333,7 @@ namespace ESM
         if (mMissingACDT)
             esm.writeHNT("NOAC", mMissingACDT);
 
+        if (mDead && mFatalCutRegion) esm.writeHNT("FCUT", mFatalCutRegion);
         for (const RagdollBone& bone : mRagdoll)
         {
             esm.writeHNString("RAGB", bone.mName);
@@ -371,6 +376,7 @@ namespace ESM
         mFallHeight = 0.f;
         mRecalcDynamicStats = false;
         mDrawState = 0;
+        mFatalCutRegion = 0;
         mRagdoll.clear();
         mStuckProjectiles.clear();
         mEmbeddedAmmo.clear();

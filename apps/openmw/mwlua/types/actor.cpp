@@ -115,6 +115,37 @@ namespace MWLua
             animation->addMeleeBlood(hit, outward, kind, false);
     }
 
+    static void selectFatalCut(const MWWorld::Ptr& victim, const MWWorld::Ptr& attacker,
+        const ESM::RefId& weaponId, int attackType, const osg::Vec3f& hit)
+    {
+        const auto& cfg = Settings::modernPhysics();
+        if (!cfg.mDismemberment || !victim.getClass().isNpc() || victim == MWMechanics::getPlayer()
+            || attacker.isEmpty() || weaponId.empty() || !allowsMeleeBloodDecal(victim)
+            || (attackType != ESM::Weapon::AT_Chop && attackType != ESM::Weapon::AT_Slash))
+            return;
+        auto world = MWBase::Environment::get().getWorld();
+        const auto* weapon = world->getStore().get<ESM::Weapon>().search(weaponId);
+        if (!weapon) return;
+        const auto& type = weapon->mData.mType;
+        if (type != ESM::WeaponType::LongBladeOneHand && type != ESM::WeaponType::LongBladeTwoHand
+            && type != ESM::WeaponType::AxeOneHand && type != ESM::WeaponType::AxeTwoHand)
+            return;
+        auto* animation = world->getAnimation(victim);
+        if (!animation) return;
+        osg::Vec3f eye = attacker.getRefData().getPosition().asVec3();
+        eye.z() += world->getHalfExtents(attacker, true).z() * 1.7f;
+        const unsigned region = animation->findFatalCutRegion(hit, eye-hit);
+        if (!region) return;
+        int chance = region == 16 ? static_cast<int>(cfg.mDismemberHead)
+            : region == 32 ? static_cast<int>(cfg.mDismemberTorso)
+            : (region & 12) ? static_cast<int>(cfg.mDismemberArms) : static_cast<int>(cfg.mDismemberLegs);
+        chance = std::clamp(chance, 0, 100);
+        static thread_local std::mt19937 rng(std::random_device{}());
+        if (std::uniform_int_distribution<int>(0,99)(rng) >= chance) return;
+        victim.getClass().getCreatureStats(victim).setFatalCutRegion(region);
+        Log(Debug::Verbose) << "[Dismemberment] Selected fatal region " << region;
+    }
+
     using EquipmentItem = std::variant<std::string, ObjectId>;
     using Equipment = std::map<int, EquipmentItem>;
     static constexpr int sAnySlot = -1;
@@ -601,6 +632,7 @@ namespace MWLua
                     attacker = options.get<sol::optional<Object>>("attacker"), weaponId,
                     successful = options.get<bool>("successful"), sourceType = sourceType,
                     hitPosition = options.get<sol::optional<osg::Vec3f>>("hitPos"),
+                    attackType = options.get_or<int>("type", -1),
                     ammo = ESM::RefId::deserializeText(ammoId)] {
                     MWWorld::Ptr attackerPtr;
                     MWWorld::Ptr weaponPtr;
@@ -615,6 +647,9 @@ namespace MWLua
                     if (!wasDead && successful && hitPosition
                         && (sourceType == MWMechanics::DamageSourceType::Melee || sourceType == MWMechanics::DamageSourceType::Ranged))
                         applyPhysicalBlood(victim, attackerPtr, weaponId, sourceType, *hitPosition, healthBefore, fatigueBefore);
+                    if (!wasDead && successful && hitPosition && sourceType == MWMechanics::DamageSourceType::Melee
+                        && ammo.empty() && healthBefore > 0.f && victim.getClass().getCreatureStats(victim).isDead())
+                        selectFatalCut(victim, attackerPtr, weaponId, attackType, *hitPosition);
                     if (sourceType == MWMechanics::DamageSourceType::Ranged && successful && hitPosition && !ammo.empty())
                         MWMechanics::finishProjectileHit(victim, ammo, *hitPosition,
                             !wasDead && victim.getClass().getCreatureStats(victim).isDead());
