@@ -106,7 +106,7 @@ namespace MWLua
         static thread_local std::mt19937 rng(std::random_device{}());
         if (std::uniform_real_distribution<float>(0.f, 100.f)(rng) >= low + (high-low)*(1.f-fraction))
             return;
-        auto* world = MWBase::Environment::get().getWorld();
+        auto world = MWBase::Environment::get().getWorld();
         osg::Vec3f eye = attacker.getRefData().getPosition().asVec3();
         eye.z() += world->getHalfExtents(attacker, true).z() * 1.7f;
         osg::Vec3f outward = eye - hit;
