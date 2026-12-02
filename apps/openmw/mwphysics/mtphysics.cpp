@@ -870,8 +870,8 @@ namespace MWPhysics
         MaybeExclusiveLock lock(mCollisionWorldMutex, mLockingPolicy);
         auto it = std::find(mBrutalRagdollActions.begin(), mBrutalRagdollActions.end(), previous);
         if (it == mBrutalRagdollActions.end() || !replacement || !removed) return false;
-        auto* old = static_cast<JointFriction*>(previous);
-        auto* next = static_cast<JointFriction*>(replacement);
+        auto* old = static_cast<RagdollStepAction*>(previous);
+        auto* next = static_cast<RagdollStepAction*>(replacement);
         // Keep the remaining constraints and controller state; the cut constraint
         // is not referenced by the replacement.
         next->inherit(*old, removed, mDynamicsWorld);
