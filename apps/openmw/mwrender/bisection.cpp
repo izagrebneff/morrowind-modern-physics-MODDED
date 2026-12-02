@@ -175,7 +175,7 @@ namespace MWRender
             auto& buffer = buffers[frame % 2];
             if (!buffer)
                 return;
-            if (lastTraversal != frame && source->rig)
+            if (lastTraversal != frame && source->rig && !source->snapshot.pelvisGarment)
             {
                 const auto* sampled = source->sample(side, frame);
                 if (sampled)
@@ -314,7 +314,7 @@ namespace MWRender
             for (const auto& position : *positions)
                 if (!finite(position))
                     return false;
-            if (source->rig)
+            if (source->rig && !snapshot.pelvisGarment)
                 for (const auto& name : source->rig->getInfluencingBoneNames())
                 {
                     const auto world = bones(name);
@@ -350,7 +350,7 @@ namespace MWRender
                 if (++sourceTriangles > 131072 || tri[0] >= positions->size()
                     || tri[1] >= positions->size() || tri[2] >= positions->size())
                     return false;
-                const int protectedSide = source->triangleSide(tri);
+                const int protectedSide = snapshot.pelvisGarment ? 0 : source->triangleSide(tri);
                 if (protectedSide == -2)
                 { failure = 13; return false; }
                 std::vector<BoundVertex> input;

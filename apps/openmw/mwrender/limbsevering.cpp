@@ -250,7 +250,7 @@ namespace MWRender
             auto& buffer = buffers[frame % 2];
             if (!buffer)
                 return;
-            if (lastTraversal != frame)
+            if (lastTraversal != frame && !source->snapshot.pelvisGarment)
             {
                 const auto* sampled = source->sample(side, frame);
                 if (sampled)
@@ -547,7 +547,8 @@ namespace MWRender
                     osg::Vec3f weight; weight[j] = 1;
                     input.push_back({ vertex, tri, weight, -1 });
                 }
-                source->partition(input, pieces, &segments);
+                if (snapshot.pelvisGarment) append(pieces[0], input);
+                else source->partition(input, pieces, &segments);
             }
             sources.push_back(source);
             for (unsigned region = 0; region < regions.size(); ++region)

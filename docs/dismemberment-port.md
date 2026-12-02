@@ -30,3 +30,6 @@ Missing optional external cap textures no longer abort cuts. An opaque generated
 
 ## Stage 6b: save reader and first visual stability fixes
 Consume MBLD payload without rereading the subrecord name. Keep skirts on native lower-body attachments rather than splitting them. Use a known generated cap texture and explicit diffuse semantic. Allow bounded floating-point reconstruction error at distant world coordinates; retain geometry validation. Bound runaway angular speeds in the physics action. These changes require in-game validation with modded meshes and existing saves.
+
+## Stage 6c: cap shader isolation and skirt ownership
+Cap drawables carry a marker that starts a clean shader requirement stack. Standalone and named skirt/kilt surfaces are retained as complete pelvis-local geometry during limb and waist cuts rather than clipped into detached fragments. This intentionally keeps their cut-time shape; cloth deformation is not simulated. Cross-waist rigged clothing in nonstandard slots enters the waist reconstruction instead of immediately rejecting it. Runtime validation with modded garments remains necessary.

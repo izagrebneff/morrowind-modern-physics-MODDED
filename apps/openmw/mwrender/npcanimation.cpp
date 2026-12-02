@@ -601,8 +601,10 @@ namespace MWRender
             for (int part = 0; part < ESM::PRT_Count; ++part)
             {
                 if (!mObjectParts[part] || part == ESM::PRT_Head || part == ESM::PRT_Hair
-                    || part == ESM::PRT_Shield || part == ESM::PRT_Weapon || part == ESM::PRT_Skirt) continue;
-                bool relevant = false;
+                    || part == ESM::PRT_Shield || part == ESM::PRT_Weapon) continue;
+                const bool skirt = part == ESM::PRT_Skirt
+                    || mPartslots[part] == MWWorld::InventoryStore::Slot_Skirt;
+                bool relevant = skirt;
                 // A rigged full-body garment can live in any part slot. Inspect
                 // its actual bones so that no skin bridge survives the cut.
                 DecapitationGeometry::RetainedRigVisitor retained;
@@ -622,6 +624,7 @@ namespace MWRender
                 for (std::size_t i = first; i < snapshots.size(); ++i)
                 {
                     auto& snapshot = snapshots[i];
+                    snapshot.pelvisGarment = snapshot.pelvisGarment || skirt;
                     if (dynamic_cast<SceneUtil::RigGeometry*>(snapshot.sourceDrawable.get())) continue;
                     for (auto node = snapshot.sourcePath.rbegin(); node != snapshot.sourcePath.rend(); ++node)
                         if (const auto actual = liveBones((*node)->getName()))
@@ -763,8 +766,12 @@ namespace MWRender
             // A custom full-body mesh installed in an extremity slot must not
             // remain as an uncut skin bridge. Ordinary modular limbs stay on
             // their existing bone branch and do not enter the clipping path.
+            std::array<bool, ESM::PRT_Count> waistParts{};
+            waistParts[ESM::PRT_Cuirass] = waistParts[ESM::PRT_Groin] = waistParts[ESM::PRT_Skirt] = true;
             for (int part = 0; part < ESM::PRT_Count; ++part)
-                if (part != ESM::PRT_Cuirass && part != ESM::PRT_Groin && part != ESM::PRT_Skirt
+                if (mPartslots[part] == MWWorld::InventoryStore::Slot_Skirt) waistParts[part] = true;
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+                if (!waistParts[part]
                     && mObjectParts[part])
                 {
                     DecapitationGeometry::RetainedRigVisitor retained;
@@ -779,11 +786,11 @@ namespace MWRender
                                 if (side < 0) { mBisectionFailure = 13; return false; }
                                 branches |= 1u << side;
                             }
-                        if (branches == 3) { mBisectionFailure = 13; return false; }
+                        if (branches == 3) waistParts[part] = true;
                     }
                 }
-            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin })
-                if (mObjectParts[part])
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+                if (waistParts[part] && mObjectParts[part])
                 {
                     DecapitationGeometry::SnapshotVisitor visitor(snapshots, boneWorld, osg::Matrixf::identity(), false);
                     const std::size_t first = snapshots.size();
@@ -792,6 +799,8 @@ namespace MWRender
                     for (std::size_t i = first; i < snapshots.size(); ++i)
                     {
                         auto& snapshot = snapshots[i];
+                        snapshot.pelvisGarment = snapshot.pelvisGarment || part == ESM::PRT_Skirt
+                            || mPartslots[part] == MWWorld::InventoryStore::Slot_Skirt;
                         if (dynamic_cast<SceneUtil::RigGeometry*>(snapshot.sourceDrawable.get())) continue;
                         const bool upper = std::any_of(snapshot.sourcePath.begin(), snapshot.sourcePath.end(),
                             [](const auto* node) { return Misc::StringUtils::ciEqual(node->getName(), "Bip01 Spine1"); });
@@ -827,8 +836,8 @@ namespace MWRender
             // Geometry, contours, materials, and both draw buffers are ready.
             // This is the only mutation of the actor's visible source graph.
             if (mBisection) mBisection->restore();
-            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin })
-                if (mObjectParts[part])
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+                if (waistParts[part] && mObjectParts[part])
                 {
                     auto node = mObjectParts[part]->getNode();
                     prepared->originals.emplace_back(node, node->getNodeMask());
@@ -1168,6 +1177,7 @@ namespace MWRender
                 texture->setResizeNonPowerOfTwoHint(false);
                 mResourceSystem->getSceneManager()->applyFilterSettings(texture);
                 osg::ref_ptr<osg::StateSet> state=new osg::StateSet;
+                state->setName("Brutal isolated cap");
                 osg::ref_ptr<osg::Material> material=new osg::Material;
                 material->setColorMode(osg::Material::OFF);
                 material->setDiffuse(osg::Material::FRONT_AND_BACK,osg::Vec4(1,1,1,1));
@@ -1185,7 +1195,9 @@ namespace MWRender
                     {osg::Vec3f(0,1,0),osg::Vec3f(0,0,1),osg::Vec2f(0,1),osg::Vec4f(1,1,1,1)}};
                 auto warm=DecapitationGeometry::makeGeometry(vertices,state,osg::Matrixf::identity());
                 mResourceSystem->getSceneManager()->recreateShaders(warm);
-                prepared[side]=warm->getStateSet();cached[side]=prepared[side];
+                prepared[side]=warm->getStateSet();
+                prepared[side]->setName("Brutal isolated cap");
+                cached[side]=prepared[side];
             }
             mDecapitationCapState=prepared[0];mDecapitationHeadCapState=prepared[1];return true;
         }

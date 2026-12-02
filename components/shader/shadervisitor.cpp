@@ -487,7 +487,9 @@ namespace Shader
 
     void ShaderVisitor::pushRequirements(osg::Node& node)
     {
-        if (mRequirements.empty())
+        bool isolatedCap = false;
+        node.getUserValue("brutalIsolatedCap", isolatedCap);
+        if (mRequirements.empty() || isolatedCap)
             mRequirements.emplace_back();
         else
             mRequirements.push_back(mRequirements.back());

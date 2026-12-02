@@ -30,6 +30,7 @@ namespace MWRender
             std::vector<osg::ref_ptr<osg::StateSet>> statePath;
             osg::observer_ptr<osg::Drawable> sourceDrawable;
             osg::NodePath sourcePath;
+            bool pelvisGarment = false;
         };
         struct BloodSource
         {
@@ -153,6 +154,13 @@ namespace MWRender
                 for(auto it=start;it!=path.end();++it)
                     if((!plainGeometry || *it!=&drawable) && (*it)->getStateSet())
                         snapshot.statePath.emplace_back(new osg::StateSet(*(*it)->getStateSet(),osg::CopyOp::DEEP_COPY_USERDATA));
+                for (const auto* node : path)
+                {
+                    std::string name = node->getName();
+                    Misc::StringUtils::lowerCaseInPlace(name);
+                    if (name.find("skirt") != std::string::npos || name.find("kilt") != std::string::npos)
+                        snapshot.pelvisGarment = true;
+                }
                 output.push_back(std::move(snapshot));
             }
         };
@@ -247,7 +255,10 @@ namespace MWRender
                 else out->setTexCoordArray(unit,t4);
             }
             out->addPrimitiveSet(new osg::DrawArrays(GL_TRIANGLES,0,vertices.size()));
-            out->setStateSet(state); out->setUseDisplayList(false); out->setUseVertexBufferObjects(true);
+            out->setStateSet(state);
+            if (state && state->getName() == "Brutal isolated cap")
+                out->setUserValue("brutalIsolatedCap", true);
+            out->setUseDisplayList(false); out->setUseVertexBufferObjects(true);
             return out;
         }
         bool build(const std::vector<Snapshot>& snapshots, const osg::Matrixf& neck,
