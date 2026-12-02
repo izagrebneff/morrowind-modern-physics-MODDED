@@ -465,6 +465,8 @@ namespace MWRender
 
     void RenderingManager::preloadCommonAssets()
     {
+        // Prepare the texture array during engine loading, not during the first melee hit.
+        Animation::preloadMeleeBlood(mResourceSystem);
         auto workItem = std::make_shared<PreloadCommonAssetsWorkItem>(mResourceSystem);
         mSky->listAssetsToPreload(workItem->mModels, workItem->mTextures);
         mWater->listAssetsToPreload(workItem->mTextures);

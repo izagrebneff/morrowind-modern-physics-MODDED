@@ -19,6 +19,8 @@ namespace Settings
         SettingValue<int> mBloodChanceDying{ mIndex, "Modern Physics", "blood chance dying" };
         SettingValue<int> mBloodSize{ mIndex, "Modern Physics", "blood size" };
         SettingValue<int> mBloodLimit{ mIndex, "Modern Physics", "blood limit" };
+        SettingValue<int> mBloodBrightness{ mIndex, "Modern Physics", "blood brightness" };
+        SettingValue<int> mBloodTextureQuality{ mIndex, "Modern Physics", "blood texture quality" };
 
         SettingValue<bool> mRecoverableStuckProjectiles{ mIndex, "Modern Physics",
             "recoverable stuck projectiles" };

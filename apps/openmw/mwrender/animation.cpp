@@ -3,6 +3,9 @@
 #include <charconv>
 #include <cstring>
 #include <osg/Image>
+#include <osg/Geode>
+#include <osg/Geometry>
+#include <chrono>
 #include <iomanip>
 #include <locale>
 #include <components/resource/imagemanager.hpp>
@@ -1659,7 +1662,8 @@ namespace MWRender
             if (color == "tx_blood_orange.dds") return osg::Vec3f(.88f, .24f, .025f);
             if (color == "tx_blood_white.dds") return osg::Vec3f(.88f, .88f, .88f);
             if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f);
-            return osg::Vec3f(.46f, .025f, .018f);
+            const float brightness = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodBrightness), 10, 100) / 100.f;
+            return osg::Vec3f(.46f, .025f, .018f) * brightness;
         }
 
         std::optional<MaterialBloodWound> materialBloodWound(const Surface& surface,
@@ -1760,10 +1764,12 @@ namespace MWRender
         }
     }
 
-    osg::Texture2D* Animation::getMeleeBloodTexture(unsigned style)
+    osg::Texture2D* Animation::getMeleeBloodTexture(Resource::ResourceSystem* resources, unsigned style)
     {
         if (style >= 70) return nullptr;
         static std::map<unsigned, osg::ref_ptr<osg::Texture2D>> textures;
+        static std::set<unsigned> missing;
+        if (missing.count(style)) return nullptr;
         auto& texture = textures[style];
         if (!texture)
         {
@@ -1787,59 +1793,156 @@ namespace MWRender
                     + std::to_string(index) + ".dds";
             }
             VFS::Path::Normalized path(filename);
-            if (style < 20 && !mResourceSystem->getVFS()->exists(path))
+            if (style < 20 && !resources->getVFS()->exists(path))
                 path = VFS::Path::Normalized(legacy[style % 4]);
-            if (!mResourceSystem->getVFS()->exists(path))
+            if (!resources->getVFS()->exists(path))
             {
+                missing.insert(style);
                 Log(Debug::Warning) << "[MeleeBlood] Missing texture: " << path.value();
                 return nullptr;
             }
-            auto image = mResourceSystem->getImageManager()->getImage(path);
-            if (!image) return nullptr;
+            auto image = resources->getImageManager()->getImage(path);
+            if (!image) { missing.insert(style); return nullptr; }
             texture = new osg::Texture2D(image);
             texture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
             texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
-            mResourceSystem->getSceneManager()->applyFilterSettings(texture);
+            resources->getSceneManager()->applyFilterSettings(texture);
             Log(Debug::Info) << "[MeleeBlood] Loaded texture " << path.value();
         }
         return texture.get();
     }
 
-    // A fixed atlas preserves the exact random variant on every body part and every later hit.
-    // The individual DDS files are the source; overriding them in a data directory changes the atlas on restart.
-    osg::Texture2D* Animation::getMeleeBloodAtlas()
+    // One layer per stable saved style ID. No atlas padding or cross-layer bleeding.
+    osg::Texture2DArray* Animation::getMeleeBloodArray(Resource::ResourceSystem* resources)
     {
-        static osg::ref_ptr<osg::Texture2D> atlas;
-        if (atlas)
-            return atlas.get();
-        constexpr int tile = 128, cols = 8, rows = 16, pad = 2;
-        osg::ref_ptr<osg::Image> image = new osg::Image;
-        image->allocateImage(cols*tile, rows*tile, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-        std::memset(image->data(), 0, static_cast<std::size_t>(cols*rows*tile*tile*4));
+        static osg::ref_ptr<osg::Texture2DArray> array;
+        if (array) return array.get();
+        const int quality = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodTextureQuality), 0, 3);
+        const int side = 256 << quality;
+        const auto started = std::chrono::steady_clock::now();
+        osg::ref_ptr<osg::Texture2DArray> prepared = new osg::Texture2DArray;
+        prepared->setTextureSize(side, side, 70);
+        prepared->setInternalFormat(GL_RGBA8);
+        prepared->setResizeNonPowerOfTwoHint(false);
+        prepared->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+        prepared->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+        prepared->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+        prepared->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+        osg::ref_ptr<osg::Image> blank = new osg::Image;
+        blank->allocateImage(side, side, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+        std::memset(blank->data(), 0, static_cast<std::size_t>(side)*side*4);
+        std::map<const osg::Image*, osg::ref_ptr<osg::Image>> converted;
         for (unsigned style = 0; style < 70; ++style)
         {
-            auto* texture = getMeleeBloodTexture(style);
-            if (!texture || !texture->getImage()) continue;
-            const auto* src = texture->getImage();
-            if (src->s() <= 0 || src->t() <= 0) continue;
-            for (int y = pad; y < tile-pad; ++y)
-                for (int x = pad; x < tile-pad; ++x)
+            auto* texture = getMeleeBloodTexture(resources, style);
+            const auto* src = texture ? texture->getImage() : nullptr;
+            if (!src || src->s() <= 0 || src->t() <= 0)
+            { prepared->setImage(style, blank); continue; }
+            auto& image = converted[src];
+            if (!image)
+            {
+                image = new osg::Image;
+                image->allocateImage(side, side, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+                if (src->s() == side && src->t() == side && src->getPixelFormat() == GL_RGBA
+                    && src->getDataType() == GL_UNSIGNED_BYTE)
                 {
-                    const unsigned sx = static_cast<unsigned>((x-pad)*src->s()/(tile-2*pad));
-                    const unsigned sy = static_cast<unsigned>((y-pad)*src->t()/(tile-2*pad));
-                    const auto color = src->getColor(sx, sy);
-                    auto* dst = image->data(static_cast<int>(style%cols)*tile+x, static_cast<int>(style/cols)*tile+y);
-                    for (int c = 0; c < 4; ++c)
-                        dst[c] = static_cast<unsigned char>(std::clamp(color[c], 0.f, 1.f)*255.f + .5f);
+                    for (int y=0; y<side; ++y)
+                        std::memcpy(image->data(0,y), src->data(0,y), static_cast<std::size_t>(side)*4);
                 }
+                else for (int y=0; y<side; ++y)
+                    for (int x=0; x<side; ++x)
+                    {
+                        const auto color = src->getColor(static_cast<unsigned>(x*src->s()/side),
+                            static_cast<unsigned>(y*src->t()/side));
+                        auto* dst = image->data(x,y);
+                        for (int channel=0; channel<4; ++channel)
+                            dst[channel] = static_cast<unsigned char>(std::clamp(color[channel],0.f,1.f)*255.f+.5f);
+                    }
+            }
+            prepared->setImage(style, image);
         }
-        atlas = new osg::Texture2D(image);
-        atlas->setResizeNonPowerOfTwoHint(false);
-        atlas->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
-        atlas->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
-        atlas->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
-        atlas->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
-        return atlas.get();
+        array = prepared;
+        Log(Debug::Info) << "[MeleeBlood] Prepared 70 texture layers at " << side << "x" << side
+            << " in " << std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count() << " s";
+        return array.get();
+    }
+
+    namespace
+    {
+        // Queue resource compilation without attaching anything to the visible actor.
+        void queueBloodCompile(Resource::ResourceSystem* resources, osg::StateSet* state)
+        {
+            auto* compile = resources->getSceneManager()->getIncrementalCompileOperation();
+            if (!compile) return;
+            osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
+            osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+            vertices->push_back(osg::Vec3f(0,0,0));
+            vertices->push_back(osg::Vec3f(1,0,0));
+            vertices->push_back(osg::Vec3f(0,1,0));
+            geometry->setVertexArray(vertices);
+            geometry->addPrimitiveSet(new osg::DrawArrays(GL_TRIANGLES,0,3));
+            geometry->setStateSet(state);
+            osg::ref_ptr<osg::Geode> geode = new osg::Geode;
+            geode->addDrawable(geometry);
+            compile->add(geode);
+        }
+    }
+
+    void Animation::preloadMeleeBlood(Resource::ResourceSystem* resources)
+    {
+        if (!Settings::modernPhysics().mBloodDecals) return;
+        try
+        {
+            auto* array = getMeleeBloodArray(resources);
+            if (!array) return;
+            osg::ref_ptr<osg::StateSet> state = new osg::StateSet;
+            state->setTextureAttributeAndModes(0,array,osg::StateAttribute::ON);
+            queueBloodCompile(resources,state);
+        }
+        catch (const std::exception& error)
+        { Log(Debug::Warning) << "[MeleeBlood] Preload failed: " << error.what(); }
+    }
+
+    void Animation::prewarmMeleeBloodPrograms()
+    {
+        if (!Settings::modernPhysics().mBloodDecals || mPtr.isEmpty()
+            || !mPtr.getClass().isActor() || !mObjectRoot) return;
+        try
+        {
+            std::vector<Surface> surfaces;
+            if (const auto* npc = dynamic_cast<const NpcAnimation*>(this))
+            {
+                for (int part=0; part<ESM::PRT_Count; ++part)
+                {
+                    if (part==ESM::PRT_Weapon || part==ESM::PRT_Shield || part==ESM::PRT_Hair) continue;
+                    if (const auto* holder=npc->getPart(static_cast<ESM::PartReferenceType>(part)))
+                    {
+                        SurfacesVisitor visitor(surfaces,part,{});
+                        visitor.collect(holder->getNode().get());
+                    }
+                }
+            }
+            else
+            {
+                SurfacesVisitor visitor(surfaces,0,{});
+                visitor.collect(mObjectRoot.get());
+            }
+            // ShaderManager retains program identities for the renderer lifetime.
+            static std::set<osg::ref_ptr<osg::Program>> queued;
+            auto& manager=mResourceSystem->getSceneManager()->getShaderManager();
+            for (const auto& surface : surfaces)
+            {
+                const auto* program=bloodBaseProgram(surface);
+                if (!program) continue;
+                auto variant=manager.getProgramVariant(program,{{"meleeBloodMaterial","1"}});
+                if (!variant || variant.get()==program || !queued.insert(variant).second) continue;
+                osg::ref_ptr<osg::StateSet> state=new osg::StateSet;
+                state->setAttributeAndModes(variant,osg::StateAttribute::ON);
+                queueBloodCompile(mResourceSystem,state);
+            }
+        }
+        catch (const std::exception& error)
+        { Log(Debug::Warning) << "[MeleeBlood] Shader prewarm failed: " << error.what(); }
     }
 
     bool Animation::addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
@@ -1930,10 +2033,10 @@ namespace MWRender
             for (auto& [surface, wounds] : grouped)
             {
                 std::erase_if(wounds, [&](const MaterialBloodWound& wound) {
-                    return getMeleeBloodTexture(static_cast<unsigned>(wound.colorStyle.w())) == nullptr;
+                    return getMeleeBloodTexture(mResourceSystem, static_cast<unsigned>(wound.colorStyle.w())) == nullptr;
                 });
                 if (wounds.empty()) continue;
-                auto* atlas = getMeleeBloodAtlas();
+                auto* atlas = getMeleeBloodArray(mResourceSystem);
                 if (!atlas) continue;
                 const auto* program = bloodBaseProgram(*surface);
                 if (!program)
@@ -2148,7 +2251,7 @@ namespace MWRender
             const unsigned style = magical ? 20 + magicType*3 + std::uniform_int_distribution<unsigned>(0,2)(rng)
                 : firstStyle + std::uniform_int_distribution<unsigned>(0,kind == "pierce" ? 4 : 9)(rng);
             const std::string color = magicType >= 0 ? magicColors[magicType] : mPtr.getRefData().mMeleeBloodTexture;
-            if (!getMeleeBloodTexture(style)) return false;
+            if (!getMeleeBloodTexture(mResourceSystem, style)) return false;
             const auto groupOf = [](const std::string& record) -> std::uint64_t {
                 const auto pos = record.rfind(" @");
                 if (pos == std::string::npos) return 0;
@@ -2673,7 +2776,10 @@ namespace MWRender
     osg::Vec3f Animation::runAnimation(float duration)
     {
         if (!mMeleeBloodRestored && mObjectRoot)
+        {
+            prewarmMeleeBloodPrograms();
             restoreMeleeBlood();
+        }
         osg::Vec3f movement(0.f, 0.f, 0.f);
         AnimStateMap::iterator stateiter = mStates.begin();
         while (stateiter != mStates.end())

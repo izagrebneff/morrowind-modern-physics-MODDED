@@ -240,8 +240,9 @@ namespace MWRender
         std::vector<MeleeBloodMaterial> mMeleeBloodMaterials;
         bool mMeleeBloodRestored = false;
         bool restoreMeleeBlood();
-        osg::Texture2D* getMeleeBloodTexture(unsigned style);
-        osg::Texture2D* getMeleeBloodAtlas();
+        static osg::Texture2D* getMeleeBloodTexture(Resource::ResourceSystem* resources, unsigned style);
+        static osg::Texture2DArray* getMeleeBloodArray(Resource::ResourceSystem* resources);
+        void prewarmMeleeBloodPrograms();
 
         MWWorld::Ptr mPtr;
 
@@ -364,6 +365,7 @@ namespace MWRender
 
         /// Must be thread safe
         virtual ~Animation();
+        static void preloadMeleeBlood(Resource::ResourceSystem* resources);
 
         MWWorld::ConstPtr getPtr() const { return mPtr; }
 
