@@ -84,7 +84,7 @@ namespace MWPhysics
         void removeAction(btActionInterface* action);
         // Transfer the existing controller and remove one constraint under the same world lock.
         bool detachRagdollRegion(class BrutalRagdollStep* previous, class BrutalRagdollStep* replacement,
-            btTypedConstraint* removed);
+            btTypedConstraint* removed, const std::vector<btRigidBody*>& fragment, float separationSpeed);
         /// Stop a body and put it to sleep.
         void setAtRest(btRigidBody* body);
         /// Apply a corpse-specific gravity value without altering living actors.

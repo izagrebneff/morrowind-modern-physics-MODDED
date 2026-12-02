@@ -1533,7 +1533,7 @@ namespace MWWorld
                     stats.setFatalCutSourcePose(std::move(source));
                 }
                 const bool ready = npc && npc->prepareFatalCut(region)
-                    && mPhysics->detachRagdollRegion(actor, region);
+                    && mPhysics->detachRagdollRegion(actor, region, atRest);
                 const bool restored = ready && (!atRest
                     || mPhysics->restoreDetachedRagdollPose(actor, stats.getRagdollPose()));
                 if (!restored)

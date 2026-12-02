@@ -21,3 +21,6 @@ Upstream anatomical head clipping and retained rig overrides ported. Fresh NPC d
 
 ## Stage 5 — intact source pose and unified settings
 Record source bone matrices before separation in optional FCBN/FCBP save subrecords. Restore geometry and physics from that pose, then place detached collision bodies in their saved final positions and freeze. Stage 4b detached saves without source pose fall back to ordinary death animation. OpenMW options consolidate all Modern Physics settings, including existing 0–100 fatal-cut probabilities, into one scroll page. Runtime validation pending; blood remapping and equipment rebuild remain separate work.
+
+## Stage 6: live bilingual controls
+The OpenMW tab has 20 controls in four sections. Physical blood uses one master switch; legacy per-source keys remain readable but are ignored. Ragdoll disabling affects new deaths, not existing saved bodies. Auto-freeze affects new settling, not restored poses. Death and magic kick scales are independent of corpse hits. Weapon weight adjusts intermediate cut chances around a 15-unit reference, preserving exact 0/100 endpoints. Fragment separation adds 40 units/s at 100%, never on restore. TheyBleed bridge, equipment rebuilding and blood transfer remain separate work. The existing atlas still caps 2048 at 1024.

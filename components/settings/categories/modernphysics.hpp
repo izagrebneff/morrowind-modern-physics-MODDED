@@ -10,6 +10,15 @@ namespace Settings
     {
         using WithIndex::WithIndex;
 
+        SettingValue<bool> mRagdollEnabled{ mIndex, "Modern Physics", "ragdoll enabled" };
+        SettingValue<int> mDeathKnockback{ mIndex, "Modern Physics", "death knockback" };
+        SettingValue<int> mMagicKnockback{ mIndex, "Modern Physics", "magic knockback" };
+        SettingValue<int> mCorpseKnockback{ mIndex, "Modern Physics", "corpse knockback" };
+        SettingValue<bool> mRagdollAutoFreeze{ mIndex, "Modern Physics", "ragdoll auto freeze" };
+        SettingValue<int> mRagdollFreezeTime{ mIndex, "Modern Physics", "ragdoll freeze time" };
+        SettingValue<int> mDismemberWeaponWeight{ mIndex, "Modern Physics", "dismember weapon weight" };
+        SettingValue<int> mDismemberSeparation{ mIndex, "Modern Physics", "dismember separation" };
+
         SettingValue<bool> mBloodDecals{ mIndex, "Modern Physics", "blood decals" };
         SettingValue<bool> mBloodNpcs{ mIndex, "Modern Physics", "blood npcs" };
         SettingValue<bool> mBloodCreatures{ mIndex, "Modern Physics", "blood creatures" };

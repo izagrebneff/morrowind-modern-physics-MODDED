@@ -865,7 +865,7 @@ namespace MWPhysics
     }
 
     bool PhysicsTaskScheduler::detachRagdollRegion(BrutalRagdollStep* previous, BrutalRagdollStep* replacement,
-        btTypedConstraint* removed)
+        btTypedConstraint* removed, const std::vector<btRigidBody*>& fragment, float separationSpeed)
     {
         MaybeExclusiveLock lock(mCollisionWorldMutex, mLockingPolicy);
         auto it = std::find(mBrutalRagdollActions.begin(), mBrutalRagdollActions.end(), previous);
@@ -877,6 +877,26 @@ namespace MWPhysics
         next->inherit(*old, removed, mDynamicsWorld);
         mDynamicsWorld->removeAction(previous);
         mDynamicsWorld->removeConstraint(removed);
+        // Give every body in the released fragment the same velocity increment,
+        // avoiding extra stretch across its remaining joints. Never on restore.
+        if (separationSpeed > 0.f && !fragment.empty())
+        {
+            const btRigidBody& parent = removed->getRigidBodyA();
+            const btRigidBody& child = removed->getRigidBodyB();
+            const bool childReleased = std::find(fragment.begin(), fragment.end(), &child) != fragment.end();
+            btVector3 direction = child.getCenterOfMassPosition() - parent.getCenterOfMassPosition();
+            if (!childReleased) direction = -direction;
+            if (direction.length2() > btScalar(1e-6))
+            {
+                direction.normalize();
+                for (auto* body : fragment)
+                    if (body && body->getInvMass() > 0)
+                    {
+                        body->activate(true);
+                        body->setLinearVelocity(body->getLinearVelocity() + direction * separationSpeed);
+                    }
+            }
+        }
         mDynamicsWorld->addAction(replacement);
         *it = replacement;
         return true;

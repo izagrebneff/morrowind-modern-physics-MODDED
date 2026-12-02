@@ -234,7 +234,7 @@ namespace MWPhysics
         std::vector<MWWorld::Ptr> removeFailedRagdolls(float duration);
         /// Make the ragdoll start out still and asleep (one that was lying there before).
         void settleRagdoll(const MWWorld::ConstPtr& actor);
-        bool detachRagdollRegion(const MWWorld::ConstPtr& actor, unsigned region);
+        bool detachRagdollRegion(const MWWorld::ConstPtr& actor, unsigned region, bool restoring);
         bool restoreDetachedRagdollPose(const MWWorld::ConstPtr& actor,
             const std::vector<std::pair<std::string, osg::Matrixf>>& poses);
         void removeRagdoll(const MWWorld::ConstPtr& actor);

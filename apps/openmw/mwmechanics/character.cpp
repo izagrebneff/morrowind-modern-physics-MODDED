@@ -2932,10 +2932,22 @@ namespace MWMechanics
         if (!mAnimation || mPtr == getPlayer())
             return false;
         CreatureStats& stats = mPtr.getClass().getCreatureStats(mPtr);
-        const osg::Vec3f kick = stats.getDeathKick();
+        if (!Settings::modernPhysics().mRagdollEnabled)
+        {
+            stats.setFatalCutRegion(0);
+            stats.setDeathKick(osg::Vec3f());
+            return false;
+        }
+        const auto& cfg = Settings::modernPhysics();
+        const bool magic = stats.hasMagicDeathKick();
+        const float scale = std::clamp(magic ? static_cast<int>(cfg.mMagicKnockback)
+            : static_cast<int>(cfg.mDeathKnockback), 0, 300) / 100.f;
+        const osg::Vec3f originalKick = stats.getDeathKick();
+        const osg::Vec3f kick = originalKick * scale;
+        stats.setDeathKick(kick, magic);
         // Give creatures without a usable articulated rig the same fatal impact as a single body.
         const bool madeRagdoll = MWBase::Environment::get().getWorld()->makeRagdoll(
-            mPtr, kick, kick.length2() > 1.f, false);
+            mPtr, kick, originalKick.length2() > 1.f, false);
         stats.setDeathKick(osg::Vec3f());
         if (!madeRagdoll)
             return false;

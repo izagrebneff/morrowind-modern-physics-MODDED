@@ -82,7 +82,7 @@ namespace MWPhysics
         ~Ragdoll();
 
         // Invoked only after the renderer has successfully prepared replacement geometry.
-        bool detachRegion(unsigned region);
+        bool detachRegion(unsigned region, bool restoring);
         unsigned getDetachedRegion() const { return mDetachedRegion; }
 
         /// Whether the parts are joined together (otherwise they're loose pieces).

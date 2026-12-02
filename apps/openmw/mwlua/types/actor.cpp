@@ -69,13 +69,9 @@ namespace MWLua
         if (!cfg.mBloodDecals || !allowsMeleeBloodDecal(victim) || attacker.isEmpty()
             || victim == MWMechanics::getPlayer())
             return;
-        if ((victim.getClass().isNpc() && !cfg.mBloodNpcs)
-            || (!victim.getClass().isNpc() && !cfg.mBloodCreatures))
-            return;
         std::string_view kind = "unarmed";
         if (sourceType == MWMechanics::DamageSourceType::Ranged)
         {
-            if (!cfg.mBloodRanged) return;
             kind = "pierce";
         }
         else if (!weaponId.empty())
@@ -94,7 +90,6 @@ namespace MWLua
                 kind = "pierce";
             else return;
         }
-        if (kind == "unarmed" && !cfg.mBloodUnarmed) return;
         const auto& stats = victim.getClass().getCreatureStats(victim);
         if (stats.getHealth().getCurrent() >= healthBefore
             && (kind != "unarmed" || stats.getFatigue().getCurrent() >= fatigueBefore))
@@ -139,7 +134,16 @@ namespace MWLua
         int chance = region == 16 ? static_cast<int>(cfg.mDismemberHead)
             : region == 32 ? static_cast<int>(cfg.mDismemberTorso)
             : (region & 12) ? static_cast<int>(cfg.mDismemberArms) : static_cast<int>(cfg.mDismemberLegs);
+        // Keep 0% and 100% as exact endpoints. At intermediate chances, weight
+        // shifts the odds relative to a 15-unit reference weapon.
         chance = std::clamp(chance, 0, 100);
+        const float influence = std::clamp(static_cast<int>(cfg.mDismemberWeaponWeight), 0, 100) / 100.f;
+        const float weight = weapon->mData.mWeight;
+        if (chance > 0 && chance < 100 && std::isfinite(weight))
+        {
+            const float factor = 1.f + influence * (std::clamp(weight / 15.f, 0.25f, 3.f) - 1.f);
+            chance = std::clamp(static_cast<int>(chance * factor + 0.5f), 0, 100);
+        }
         static thread_local std::mt19937 rng(std::random_device{}());
         if (std::uniform_int_distribution<int>(0,99)(rng) >= chance) return;
         victim.getClass().getCreatureStats(victim).setFatalCutRegion(region);

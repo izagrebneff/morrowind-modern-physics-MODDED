@@ -749,10 +749,10 @@ namespace MWPhysics
         return failed;
     }
 
-    bool PhysicsSystem::detachRagdollRegion(const MWWorld::ConstPtr& actor, unsigned region)
+    bool PhysicsSystem::detachRagdollRegion(const MWWorld::ConstPtr& actor, unsigned region, bool restoring)
     {
         const auto found = mRagdolls.find(actor.mRef);
-        return found != mRagdolls.end() && found->second->detachRegion(region);
+        return found != mRagdolls.end() && found->second->detachRegion(region, restoring);
     }
 
     bool PhysicsSystem::restoreDetachedRagdollPose(const MWWorld::ConstPtr& actor,
@@ -859,7 +859,7 @@ namespace MWPhysics
         const auto found = mRagdolls.find(actor.mRef);
         if (found == mRagdolls.end())
             return false;
-        found->second->strike(point, impulse);
+        found->second->strike(point, impulse * (std::clamp(static_cast<int>(Settings::modernPhysics().mCorpseKnockback), 0, 300) / 100.f));
         return true;
     }
 
@@ -901,7 +901,8 @@ namespace MWPhysics
             return false;
 
         constexpr float ragdollMeleeScale = 0.12f;
-        nearest->strike(hitPoint, knockVelocity * (nearest->getMass() * ragdollMeleeScale));
+        nearest->strike(hitPoint, knockVelocity * (nearest->getMass() * ragdollMeleeScale
+            * (std::clamp(static_cast<int>(Settings::modernPhysics().mCorpseKnockback), 0, 300) / 100.f)));
         return true;
     }
 

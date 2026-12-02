@@ -8,11 +8,106 @@
                 <Property key="Caption" value=" OpenMW "/>
                 <Widget type="ScrollView" skin="MW_ScrollView" position="4 4 352 370" align="Stretch" name="OpenMWSettingsScroll">
                     <Property key="CanvasAlign" value="Left Top"/>
-                    <Property key="CanvasSize" value="340 1110"/>
+                    <Property key="CanvasSize" value="340 1114"/>
                 <Widget type="TextBox" skin="SandText" position="4 6 310 20">
-                    <Property key="Caption" value="#{OMWEngine:DismemberTab}"/>
+                    <Property key="Caption" value="#{OMWEngine:RagdollSection}"/>
                 </Widget>
                 <Widget type="HBox" position="4 34 310 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="ragdoll enabled"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:RagdollEnabled}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 66 310 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DeathKnockbackText">
+                        <Property key="Caption" value="#{OMWEngine:DeathKnockback}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 310 14" align="Left Top">
+                        <Property key="Range" value="301"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="death knockback"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="300"/>
+                        <UserString key="SettingLabelWidget" value="DeathKnockbackText"/>
+                        <UserString key="SettingLabelCaption" value="DeathKnockbackValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 115 310 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="MagicKnockbackText">
+                        <Property key="Caption" value="#{OMWEngine:MagicKnockback}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 310 14" align="Left Top">
+                        <Property key="Range" value="301"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="magic knockback"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="300"/>
+                        <UserString key="SettingLabelWidget" value="MagicKnockbackText"/>
+                        <UserString key="SettingLabelCaption" value="MagicKnockbackValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 164 310 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="CorpseKnockbackText">
+                        <Property key="Caption" value="#{OMWEngine:CorpseKnockback}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 310 14" align="Left Top">
+                        <Property key="Range" value="301"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="corpse knockback"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="300"/>
+                        <UserString key="SettingLabelWidget" value="CorpseKnockbackText"/>
+                        <UserString key="SettingLabelCaption" value="CorpseKnockbackValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 213 310 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="ragdoll auto freeze"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:RagdollAutoFreeze}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 245 310 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="RagdollFreezeTimeText">
+                        <Property key="Caption" value="#{OMWEngine:RagdollFreezeTime}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 310 14" align="Left Top">
+                        <Property key="Range" value="30"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="ragdoll freeze time"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="1"/>
+                        <UserString key="SettingMax" value="30"/>
+                        <UserString key="SettingLabelWidget" value="RagdollFreezeTimeText"/>
+                        <UserString key="SettingLabelCaption" value="RagdollFreezeTimeValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="TextBox" skin="SandText" position="4 304 310 20">
+                    <Property key="Caption" value="#{OMWEngine:DismemberTab}"/>
+                </Widget>
+                <Widget type="HBox" position="4 332 310 28">
                     <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
                         <UserString key="SettingCategory" value="Modern Physics"/>
                         <UserString key="SettingName" value="dismemberment"/>
@@ -22,7 +117,46 @@
                         <Property key="Caption" value="#{OMWEngine:DismemberEnabled}"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 70 310 45" align="Left Top">
+                <Widget type="Widget" position="4 364 310 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DismemberWeaponWeightText">
+                        <Property key="Caption" value="#{OMWEngine:DismemberWeaponWeight}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 310 14" align="Left Top">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismember weapon weight"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="DismemberWeaponWeightText"/>
+                        <UserString key="SettingLabelCaption" value="DismemberWeaponWeightValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="4 413 310 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DismemberSeparationText">
+                        <Property key="Caption" value="#{OMWEngine:DismemberSeparation}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 310 14" align="Left Top">
+                        <Property key="Range" value="301"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="dismember separation"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="300"/>
+                        <UserString key="SettingLabelWidget" value="DismemberSeparationText"/>
+                        <UserString key="SettingLabelCaption" value="DismemberSeparationValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="TextBox" skin="SandText" position="4 472 310 20">
+                    <Property key="Caption" value="#{OMWEngine:DismemberChances}"/>
+                </Widget>
+                <Widget type="Widget" position="4 500 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DismemberHeadText">
                         <Property key="Caption" value="#{OMWEngine:DismemberHead}"/>
                     </Widget>
@@ -40,7 +174,7 @@
                         <UserString key="SettingLabelCaption" value="DismemberHeadValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 119 310 45" align="Left Top">
+                <Widget type="Widget" position="4 549 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DismemberArmsText">
                         <Property key="Caption" value="#{OMWEngine:DismemberArms}"/>
                     </Widget>
@@ -58,7 +192,7 @@
                         <UserString key="SettingLabelCaption" value="DismemberArmsValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 168 310 45" align="Left Top">
+                <Widget type="Widget" position="4 598 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DismemberLegsText">
                         <Property key="Caption" value="#{OMWEngine:DismemberLegs}"/>
                     </Widget>
@@ -76,7 +210,7 @@
                         <UserString key="SettingLabelCaption" value="DismemberLegsValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 217 310 45" align="Left Top">
+                <Widget type="Widget" position="4 647 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="DismemberTorsoText">
                         <Property key="Caption" value="#{OMWEngine:DismemberTorso}"/>
                     </Widget>
@@ -94,11 +228,10 @@
                         <UserString key="SettingLabelCaption" value="DismemberTorsoValue"/>
                     </Widget>
                 </Widget>
-
-                <Widget type="TextBox" skin="SandText" position="4 281 310 20">
+                <Widget type="TextBox" skin="SandText" position="4 706 310 20">
                     <Property key="Caption" value="#{OMWEngine:BloodDecalsTab}"/>
                 </Widget>
-                <Widget type="HBox" position="4 309 310 28">
+                <Widget type="HBox" position="4 734 310 28">
                     <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
                         <UserString key="SettingCategory" value="Modern Physics"/>
                         <UserString key="SettingName" value="blood decals"/>
@@ -108,47 +241,7 @@
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsEnabled}"/>
                     </Widget>
                 </Widget>
-                <Widget type="HBox" position="4 339 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="blood npcs"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:BloodDecalsNpc}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 369 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="blood creatures"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:BloodDecalsCreature}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 399 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="blood ranged"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:BloodDecalsRanged}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 429 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="blood unarmed"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:BloodDecalsUnarmed}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="Widget" position="4 463 310 45" align="Left Top">
+                <Widget type="Widget" position="4 766 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="BloodDecalsHealthyText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsHealthy}"/>
                     </Widget>
@@ -166,7 +259,7 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsHealthyValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 512 310 45" align="Left Top">
+                <Widget type="Widget" position="4 815 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="BloodDecalsDyingText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsDying}"/>
                     </Widget>
@@ -184,7 +277,7 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsDyingValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 561 310 45" align="Left Top">
+                <Widget type="Widget" position="4 864 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="BloodDecalsSizeText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsSize}"/>
                     </Widget>
@@ -202,7 +295,7 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsSizeValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 610 310 45" align="Left Top">
+                <Widget type="Widget" position="4 913 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="BloodDecalsLimitText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsLimit}"/>
                     </Widget>
@@ -220,11 +313,7 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsLimitValue"/>
                     </Widget>
                 </Widget>
-
-                <Widget type="TextBox" skin="SandText" position="4 676 310 20">
-                    <Property key="Caption" value="#{OMWEngine:BloodQualityTab}"/>
-                </Widget>
-                <Widget type="Widget" position="4 704 310 45" align="Left Top">
+                <Widget type="Widget" position="4 962 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="BloodBrightnessText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightness}"/>
                     </Widget>
@@ -242,7 +331,7 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 753 310 45" align="Left Top">
+                <Widget type="Widget" position="4 1011 310 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 310 18" align="Left Top" name="BloodTextureQualityText">
                         <Property key="Caption" value="#{OMWEngine:BloodTextureQuality}"/>
                     </Widget>
@@ -260,80 +349,8 @@
                         <UserString key="SettingLabelCaption" value="BloodTextureQualityValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="TextBox" skin="NormalText" position="4 805 310 42" align="Left Top">
+                <Widget type="TextBox" skin="NormalText" position="4 1060 310 42" align="Left Top">
                     <Property key="Caption" value="#{OMWEngine:BloodQualityRestart}"/>
-                </Widget>
-
-                <Widget type="TextBox" skin="SandText" position="4 860 310 20"><Property key="Caption" value="#{OMWEngine:OpenMWPhysicsSection}"/></Widget>
-                <Widget type="HBox" position="4 888 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="recoverable stuck projectiles"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWRecoverable}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 918 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="impact sounds"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWImpactSounds}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 948 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="projectile impact sounds"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWProjectileSounds}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 978 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="object impact sounds"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWObjectSounds}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 1008 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="melee world impact sounds"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWMeleeSounds}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 1038 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="extended water splashes"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWWaterSplashes}"/>
-                    </Widget>
-                </Widget>
-                <Widget type="HBox" position="4 1068 310 28">
-                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
-                        <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="impact sound debug"/>
-                        <UserString key="SettingType" value="CheckButton"/>
-                    </Widget>
-                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
-                        <Property key="Caption" value="#{OMWEngine:OpenMWImpactDebug}"/>
-                    </Widget>
                 </Widget>
                 </Widget>
             </Widget>

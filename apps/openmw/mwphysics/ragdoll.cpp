@@ -18,6 +18,7 @@
 
 #include <components/misc/convert.hpp>
 #include <components/misc/constants.hpp>
+#include <components/settings/values.hpp>
 
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwworld/class.hpp"
@@ -792,7 +793,7 @@ namespace MWPhysics
         return mParts.front()->getPtr();
     }
 
-    bool Ragdoll::detachRegion(unsigned region)
+    bool Ragdoll::detachRegion(unsigned region, bool restoring)
     {
         if (mDetachedRegion) return mDetachedRegion == region;
         if (mFrozen || mParts.size() != std::size(sPartDefs) || !mJointFriction
@@ -821,8 +822,15 @@ namespace MWPhysics
         else if (region == 32) replacement->mTorsoDetached = true;
         else replacement->mSeveredLimbsMask = region;
         replacement->mRemovedConstraints.push_back(mJoints[index].get());
+        std::vector<btRigidBody*> fragment;
+        for (size_t i = 0; i < mParts.size(); ++i)
+            if ((region == 16 && i == 2) || (region == 32 && i >= 1 && i <= 6)
+                || (region < 16 && LimbSevering::fragment(i, region) != 0))
+                fragment.push_back(mParts[i]->mBody);
+        const float speed = restoring ? 0.f : 40.f * std::clamp(
+            static_cast<int>(Settings::modernPhysics().mDismemberSeparation), 0, 300) / 100.f;
         if (!mTaskScheduler->detachRagdollRegion(static_cast<BrutalRagdollStep*>(mJointFriction.get()),
-                replacement.get(), mJoints[index].get()))
+                replacement.get(), mJoints[index].get(), fragment, speed))
             return false;
         mJointFriction = std::move(replacement);
         mJoints.erase(mJoints.begin() + index);
@@ -918,7 +926,7 @@ namespace MWPhysics
 
     void Ragdoll::updateFreezeTimer(float duration, bool beingDragged)
     {
-        if (mFrozen || beingDragged || duration <= 0.f || mParts.empty())
+        if (!Settings::modernPhysics().mRagdollAutoFreeze || mFrozen || beingDragged || duration <= 0.f || mParts.empty())
             return;
 
         // Motion-state snapshots are synchronized with the physics simulation.
@@ -999,8 +1007,9 @@ namespace MWPhysics
             }
         }
 
-        const bool settled = mFreezeAge >= 3.f && mStableTime >= 0.5f;
-        const bool wedged = mFreezeAge >= 6.f && locallyStuck;
+        const float freezeDelay = static_cast<float>(std::clamp(static_cast<int>(Settings::modernPhysics().mRagdollFreezeTime), 1, 30));
+        const bool settled = mFreezeAge >= freezeDelay && mStableTime >= 0.5f;
+        const bool wedged = mFreezeAge >= 2.f * freezeDelay && locallyStuck;
         if (!settled && !wedged)
             return;
 
