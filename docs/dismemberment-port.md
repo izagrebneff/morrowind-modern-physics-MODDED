@@ -27,3 +27,6 @@ The OpenMW tab has 20 controls in four sections. Physical blood uses one master 
 
 ## Stage 6a: standalone cap material and diagnostics
 Missing optional external cap textures no longer abort cuts. An opaque generated material is used instead, with original textures preferred if installed. Log records geometry failure stage and physics detach outcome for every attempted cut. Runtime validation pending.
+
+## Stage 6b: save reader and first visual stability fixes
+Consume MBLD payload without rereading the subrecord name. Keep skirts on native lower-body attachments rather than splitting them. Use a known generated cap texture and explicit diffuse semantic. Allow bounded floating-point reconstruction error at distant world coordinates; retain geometry validation. Bound runaway angular speeds in the physics action. These changes require in-game validation with modded meshes and existing saves.

@@ -601,7 +601,7 @@ namespace MWRender
             for (int part = 0; part < ESM::PRT_Count; ++part)
             {
                 if (!mObjectParts[part] || part == ESM::PRT_Head || part == ESM::PRT_Hair
-                    || part == ESM::PRT_Shield || part == ESM::PRT_Weapon) continue;
+                    || part == ESM::PRT_Shield || part == ESM::PRT_Weapon || part == ESM::PRT_Skirt) continue;
                 bool relevant = false;
                 // A rigged full-body garment can live in any part slot. Inspect
                 // its actual bones so that no skin bridge survives the cut.
@@ -782,7 +782,7 @@ namespace MWRender
                         if (branches == 3) { mBisectionFailure = 13; return false; }
                     }
                 }
-            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin, ESM::PRT_Skirt })
+            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin })
                 if (mObjectParts[part])
                 {
                     DecapitationGeometry::SnapshotVisitor visitor(snapshots, boneWorld, osg::Matrixf::identity(), false);
@@ -827,7 +827,7 @@ namespace MWRender
             // Geometry, contours, materials, and both draw buffers are ready.
             // This is the only mutation of the actor's visible source graph.
             if (mBisection) mBisection->restore();
-            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin, ESM::PRT_Skirt })
+            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin })
                 if (mObjectParts[part])
                 {
                     auto node = mObjectParts[part]->getNode();
@@ -1141,9 +1141,9 @@ namespace MWRender
                 const VFS::Path::NormalizedView original(side?"textures/brutal_dm/cut_head.png":"textures/brutal_dm/cut_body.png");
                 const auto path=original;
                 osg::ref_ptr<osg::Image> image;
-                if (mResourceSystem->getVFS()->exists(path))
-                    image = mResourceSystem->getImageManager()->getImage(path);
-                else
+                // Use a known opaque RGB material rather than importing a foreign packed texture.
+                (void)path;
+                
                 {
                     // A standalone fork must not require external game assets to cut.
                     // Opaque neutral dark-red cap, shared through the material cache.
@@ -1162,12 +1162,14 @@ namespace MWRender
                     Log(Debug::Info) << "[Dismemberment] Using built-in cap material, side " << side;
                 }
                 osg::ref_ptr<osg::Texture2D> texture = new osg::Texture2D(image.get());
+                texture->setName("diffuseMap");
                 texture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
                 texture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
                 texture->setResizeNonPowerOfTwoHint(false);
                 mResourceSystem->getSceneManager()->applyFilterSettings(texture);
                 osg::ref_ptr<osg::StateSet> state=new osg::StateSet;
                 osg::ref_ptr<osg::Material> material=new osg::Material;
+                material->setColorMode(osg::Material::OFF);
                 material->setDiffuse(osg::Material::FRONT_AND_BACK,osg::Vec4(1,1,1,1));
                 material->setAmbient(osg::Material::FRONT_AND_BACK,osg::Vec4(.6f,.6f,.6f,1));
                 state->setAttributeAndModes(material,osg::StateAttribute::ON);

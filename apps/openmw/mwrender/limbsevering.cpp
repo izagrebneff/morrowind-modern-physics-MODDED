@@ -1,3 +1,4 @@
+#include <limits>
 #include "limbsevering.hpp"
 
 #include <components/debug/debuglog.hpp>
@@ -758,7 +759,11 @@ namespace MWRender
             }
             if (regions[ci + 1]->getNumChildren() == 0) { failure = 10; return false; }
         }
-        if (reconstructionError >= .02f) { failure = 10; return false; }
+        float coordinateScale = 1.f;
+        for (const auto& cut : cuts)
+            coordinateScale = std::max({coordinateScale, std::abs(cut.center.x()), std::abs(cut.center.y()), std::abs(cut.center.z())});
+        const float tolerance = std::clamp(coordinateScale * 8.f * std::numeric_limits<float>::epsilon(), .02f, .25f);
+        if (!std::isfinite(reconstructionError) || reconstructionError >= tolerance) { failure = 10; return false; }
         failure = 0;
         return true;
     }

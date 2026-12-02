@@ -460,6 +460,15 @@ namespace MWPhysics
 
         void updateAction(btCollisionWorld* world, btScalar dt) override
         {
+            // Bound runaway angular energy, including intact ragdolls. Leave ordinary falls alone.
+            for (auto* body : mBodies)
+            {
+                if (!body || body->getInvMass() <= 0 || !body->isActive()) continue;
+                const auto omega = body->getAngularVelocity();
+                if (!RagdollEnhancement::finite(omega)) body->setAngularVelocity(btVector3(0, 0, 0));
+                else if (omega.length2() > btScalar(64))
+                    body->setAngularVelocity(omega * (btScalar(8) / omega.length()));
+            }
             for (auto it = mFragmentCollisionPending.begin(); it != mFragmentCollisionPending.end();)
             {
                 const auto [a, b] = *it;

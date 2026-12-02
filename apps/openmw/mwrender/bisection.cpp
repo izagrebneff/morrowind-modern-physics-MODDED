@@ -1,3 +1,4 @@
+#include <limits>
 #include "bisection.hpp"
 
 #include <osg/BufferObject>
@@ -499,7 +500,9 @@ namespace MWRender
             }
             ++capLoops;
         }
-        if (exteriorPoints.empty() || reconstructionError >= .01f) { failure = 10; return false; }
+        const float coordinateScale = std::max({std::abs(center.x()), std::abs(center.y()), std::abs(center.z()), 1.f});
+        const float tolerance = std::clamp(coordinateScale * 8.f * std::numeric_limits<float>::epsilon(), .01f, .25f);
+        if (exteriorPoints.empty() || !std::isfinite(reconstructionError) || reconstructionError >= tolerance) { failure = 10; return false; }
         osg::Vec3f surfaceCenter;
         for (const auto& point : exteriorPoints) surfaceCenter += point - center;
         surfaceCenter = center + surfaceCenter / float(exteriorPoints.size());
