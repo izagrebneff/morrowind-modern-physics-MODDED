@@ -82,6 +82,9 @@ namespace MWPhysics
         void configureBrutalRagdollAction(class BrutalRagdollStep* action,
             bool neutralPose, bool selfCollision, bool enabled);
         void removeAction(btActionInterface* action);
+        // Transfer the existing controller and remove one constraint under the same world lock.
+        bool detachRagdollRegion(class BrutalRagdollStep* previous, class BrutalRagdollStep* replacement,
+            btTypedConstraint* removed);
         /// Stop a body and put it to sleep.
         void setAtRest(btRigidBody* body);
         /// Apply a corpse-specific gravity value without altering living actors.

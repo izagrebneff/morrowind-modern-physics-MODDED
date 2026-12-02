@@ -749,6 +749,12 @@ namespace MWPhysics
         return failed;
     }
 
+    bool PhysicsSystem::detachRagdollRegion(const MWWorld::ConstPtr& actor, unsigned region)
+    {
+        const auto found = mRagdolls.find(actor.mRef);
+        return found != mRagdolls.end() && found->second->detachRegion(region);
+    }
+
     void PhysicsSystem::settleRagdoll(const MWWorld::ConstPtr& actor)
     {
         if (const auto found = mRagdolls.find(actor.mRef); found != mRagdolls.end())

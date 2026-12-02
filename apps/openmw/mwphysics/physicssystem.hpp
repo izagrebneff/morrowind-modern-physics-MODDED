@@ -234,6 +234,7 @@ namespace MWPhysics
         std::vector<MWWorld::Ptr> removeFailedRagdolls(float duration);
         /// Make the ragdoll start out still and asleep (one that was lying there before).
         void settleRagdoll(const MWWorld::ConstPtr& actor);
+        bool detachRagdollRegion(const MWWorld::ConstPtr& actor, unsigned region);
         void removeRagdoll(const MWWorld::ConstPtr& actor);
         bool hasRagdoll(const MWWorld::ConstPtr& actor) const;
         /// Push the dead actor's ragdoll where it was hit (point, world space) with impulse. False without one.

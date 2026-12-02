@@ -81,6 +81,10 @@ namespace MWPhysics
 
         ~Ragdoll();
 
+        // Invoked only after the renderer has successfully prepared replacement geometry.
+        bool detachRegion(unsigned region);
+        unsigned getDetachedRegion() const { return mDetachedRegion; }
+
         /// Whether the parts are joined together (otherwise they're loose pieces).
         bool isJointed() const { return !mJoints.empty(); }
 
@@ -186,6 +190,7 @@ namespace MWPhysics
         float mStableTime = 0.f;
         float mJitterWindowTime = 0.f;
         bool mFrozen = false;
+        unsigned mDetachedRegion = 0;
         std::vector<btTransform> mPreviousFreezeTransforms;
         std::vector<btVector3> mJitterStartPositions;
         std::vector<float> mStartDistances;

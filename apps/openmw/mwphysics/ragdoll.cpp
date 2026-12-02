@@ -792,6 +792,45 @@ namespace MWPhysics
         return mParts.front()->getPtr();
     }
 
+    bool Ragdoll::detachRegion(unsigned region)
+    {
+        if (mDetachedRegion) return mDetachedRegion == region;
+        if (mFrozen || mParts.size() != std::size(sPartDefs) || !mJointFriction
+            || mJoints.size() != mJointParentChildren.size() || mDisableInternalCollision || mFlyingCorpse)
+            return false;
+        for (size_t i = 0; i < mParts.size(); ++i)
+            if (mParts[i]->mBone != sPartDefs[i].mBone) return false;
+        size_t child;
+        switch (region)
+        {
+            case 1: child = 8; break;
+            case 2: child = 10; break;
+            case 4: child = 3; break;
+            case 8: child = 5; break;
+            case 16: child = 2; break;
+            case 32: child = 1; break;
+            default: return false;
+        }
+        const auto joint = std::find_if(mJointParentChildren.begin(), mJointParentChildren.end(),
+            [child](const auto& pair) { return pair.second == child; });
+        if (joint == mJointParentChildren.end()) return false;
+        const auto index = static_cast<size_t>(std::distance(mJointParentChildren.begin(), joint));
+        auto replacement = std::make_unique<JointFriction>();
+        // Head uses the same fragment machinery as the original controller.
+        if (region == 16) replacement->mDetachedHead = mParts[2]->mBody;
+        else if (region == 32) replacement->mTorsoDetached = true;
+        else replacement->mSeveredLimbsMask = region;
+        replacement->mRemovedConstraints.push_back(mJoints[index].get());
+        if (!mTaskScheduler->detachRagdollRegion(static_cast<BrutalRagdollStep*>(mJointFriction.get()),
+                replacement.get(), mJoints[index].get()))
+            return false;
+        mJointFriction = std::move(replacement);
+        mJoints.erase(mJoints.begin() + index);
+        mJointParentChildren.erase(mJointParentChildren.begin() + index);
+        mDetachedRegion = region;
+        return true;
+    }
+
     bool Ragdoll::hasComeApart(float duration)
     {
         // A bad fit shows straight away; after a few seconds it's settled (or being dragged around).
@@ -828,7 +867,7 @@ namespace MWPhysics
         {
             if ((positions[i] - mLastPositions[i]).length() > maxSpeed * mCheckTimer)
                 return true;
-            if (isJointed()
+            if (isJointed() && !mDetachedRegion
                 && (positions[i] - positions.at(mMainPartIndex)).length()
                     > mStartDistances[i] * 2.f + (mFlyingCorpse ? 250.f : 80.f))
                 return true;
