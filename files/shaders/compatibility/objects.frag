@@ -1,5 +1,9 @@
 #version 120
 
+#if @meleeBloodMaterial
+    #extension GL_EXT_texture_array: require
+#endif
+
 #pragma import_defines(FORCE_OPAQUE, DISTORTION)
 
 #if @useGPUShader4
@@ -121,14 +125,11 @@ uniform vec4 meleeBloodU[12];
 uniform vec4 meleeBloodV[12];
 uniform vec4 meleeBloodPlane[12];
 uniform vec4 meleeBloodColorStyle[12];
-uniform sampler2D meleeBloodTex0;
-// Match the CPU atlas: 128px tiles, 2px padding, 8 by 16 tiles.
+uniform sampler2DArray meleeBloodTex0;
+// Stable saved style ID selects a full-resolution array layer.
 vec4 sampleMeleeBlood(vec2 uv, float style)
 {
-    float index = floor(style + 0.5);
-    vec2 cell = vec2(mod(index, 8.0), floor(index / 8.0));
-    vec2 tileUV = (vec2(2.5) + clamp(uv, 0.0, 1.0) * 123.0) / 128.0;
-    return texture2D(meleeBloodTex0, (cell + tileUV) / vec2(8.0, 16.0));
+    return texture2DArray(meleeBloodTex0, vec3(clamp(uv, 0.0, 1.0), floor(style + 0.5)));
 }
 
 vec3 applyMeleeBlood(vec3 base)

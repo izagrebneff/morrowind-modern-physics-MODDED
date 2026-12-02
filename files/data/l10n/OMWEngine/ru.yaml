@@ -274,6 +274,13 @@ BloodDecalsSizeValue: "Размер следа: {value}%"
 BloodDecalsLimit: "Максимум следов"
 BloodDecalsLimitValue: "Максимум следов: {value}"
 
+BloodQualityTab: "Качество крови"
+BloodBrightness: "Яркость крови"
+BloodBrightnessValue: "Яркость крови: {value}%"
+BloodTextureQuality: "Разрешение текстур"
+BloodTextureQualityValue: "Разрешение: {value, plural, =0 {256} =1 {512} =2 {1024} other {2048}} пикс."
+BloodQualityRestart: "Для изменения разрешения перезапустите игру. Для обновления старых следов загрузите сохранение."
+
 DismemberTab: "Расчленение"
 DismemberEnabled: "Включить расчленение"
 DismemberHead: "Голова"
