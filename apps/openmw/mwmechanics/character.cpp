@@ -35,6 +35,7 @@
 #include <components/sceneutil/positionattitudetransform.hpp>
 
 #include "../mwrender/animation.hpp"
+#include "../mwrender/npcanimation.hpp"
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -2913,6 +2914,9 @@ namespace MWMechanics
             MWBase::Environment::get().getWorld()->removeRagdoll(mPtr);
             mRagdoll = false;
         }
+        if (auto* npc = dynamic_cast<MWRender::NpcAnimation*>(mAnimation))
+            npc->clearFatalCutGeometry();
+        mPtr.getClass().getCreatureStats(mPtr).setFatalCutRegion(0);
         mPtr.getClass().getCreatureStats(mPtr).setRagdollPose({});
 
         if (mDeathState == CharState_None)
@@ -2997,9 +3001,20 @@ namespace MWMechanics
         if (distanceSquared > maxDistance * maxDistance)
             return;
 
-        // Pose the body as it lay, then make the ragdoll from that pose, at rest.
+        // Build cut geometry and collision capsules from the intact source pose,
+        // never from the separated fragments' final world coordinates.
+        auto& stats = mPtr.getClass().getCreatureStats(mPtr);
+        const auto& source = stats.getFatalCutSourcePose();
+        if (stats.getFatalCutRegion() && source.empty())
+        {
+            // Stage 4b saves lack the intact pose. Do not stretch their original mesh.
+            stats.setFatalCutRegion(0);
+            stats.setRagdollPose({});
+            return;
+        }
         mAnimation->stopAllAnimations();
-        for (const auto& [bone, world] : pose)
+        const auto& buildPose = stats.getFatalCutRegion() ? source : pose;
+        for (const auto& [bone, world] : buildPose)
         {
             if (!bone.empty())
                 mAnimation->setBoneWorldMatrix(bone, world);

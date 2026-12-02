@@ -1504,23 +1504,49 @@ namespace MWWorld
     bool World::makeRagdoll(const MWWorld::Ptr& actor, const osg::Vec3f& kick, bool allowOnePiece, bool atRest)
     {
         if (!makeRagdollBody(actor, kick, allowOnePiece))
+        {
+            if (actor.getClass().isNpc()) actor.getClass().getCreatureStats(actor).setFatalCutRegion(0);
             return false;
-        if (!atRest && actor.getClass().isNpc())
+        }
+        if (actor.getClass().isNpc())
         {
             auto& stats=actor.getClass().getCreatureStats(actor);
             const unsigned region=stats.getFatalCutRegion();
             if (region && stats.isDead())
             {
                 auto* npc=dynamic_cast<MWRender::NpcAnimation*>(mRendering->getAnimation(actor));
-                if (npc && npc->prepareFatalCut(region))
+                if (!atRest && npc)
                 {
-                    if (!mPhysics->detachRagdollRegion(actor,region))
+                    std::vector<std::pair<std::string, osg::Matrixf>> source;
+                    for (const auto& bone : MWPhysics::Ragdoll::getRequiredBones())
                     {
-                        npc->clearFatalCutGeometry();
-                        stats.setFatalCutRegion(0);
+                        // Clavicles anchor the arm caps and must precede the upper arms.
+                        if (bone == "Bip01 L UpperArm" || bone == "Bip01 R UpperArm")
+                        {
+                            const std::string clavicle = bone == "Bip01 L UpperArm" ? "Bip01 L Clavicle" : "Bip01 R Clavicle";
+                            if (const auto matrix = npc->getBoneWorldMatrix(clavicle))
+                                source.emplace_back(clavicle, *matrix);
+                        }
+                        if (const auto matrix = npc->getBoneWorldMatrix(bone))
+                            source.emplace_back(bone, *matrix);
+                    }
+                    stats.setFatalCutSourcePose(std::move(source));
+                }
+                const bool ready = npc && npc->prepareFatalCut(region)
+                    && mPhysics->detachRagdollRegion(actor, region);
+                const bool restored = ready && (!atRest
+                    || mPhysics->restoreDetachedRagdollPose(actor, stats.getRagdollPose()));
+                if (!restored)
+                {
+                    if (npc) npc->clearFatalCutGeometry();
+                    stats.setFatalCutRegion(0);
+                    if (atRest)
+                    {
+                        mPhysics->removeRagdoll(actor);
+                        stats.setRagdollPose({});
+                        return false;
                     }
                 }
-                else stats.setFatalCutRegion(0);
             }
         }
         if (atRest)
@@ -1802,6 +1828,9 @@ namespace MWWorld
             // left out from then on; people all share one, so only this body is.
             Log(Debug::Warning) << "Ragdoll of " << body.getCellRef().getRefId() << " came apart; dropped it";
             body.getClass().getCreatureStats(body).setRagdollPose({});
+            body.getClass().getCreatureStats(body).setFatalCutRegion(0);
+            if (auto* npc = dynamic_cast<MWRender::NpcAnimation*>(mRendering->getAnimation(body)))
+                npc->clearFatalCutGeometry();
             if (!body.getClass().isNpc())
                 mFailedRagdollModels.insert(std::string(body.getClass().getModel(body).value()));
         }

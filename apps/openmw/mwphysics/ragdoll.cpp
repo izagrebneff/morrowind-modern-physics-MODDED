@@ -877,6 +877,31 @@ namespace MWPhysics
         return false;
     }
 
+    bool Ragdoll::restoreDetachedPose(const std::vector<std::pair<std::string, osg::Matrixf>>& poses)
+    {
+        if (!mDetachedRegion || mFrozen) return false;
+        std::vector<btTransform> transforms;
+        transforms.reserve(mParts.size());
+        for (const auto& part : mParts)
+        {
+            const auto found = std::find_if(poses.begin(), poses.end(),
+                [&](const auto& entry) { return entry.first == part->mBone; });
+            if (found == poses.end()) return false;
+            for (int i = 0; i < 16; ++i)
+                if (!std::isfinite(found->second.ptr()[i])) return false;
+            osg::Vec3f scale;
+            transforms.push_back(withoutScale(found->second, scale) * part->mBoneFromBody.inverse());
+        }
+        for (size_t i = 0; i < mParts.size(); ++i)
+        {
+            auto& part = mParts[i];
+            part->mMotionState->setWorldTransform(transforms[i]);
+            part->mMotionState->setWorldTransform(transforms[i]);
+            mTaskScheduler->placeBody(part->mBody, transforms[i]);
+        }
+        return true;
+    }
+
     void Ragdoll::setAtRest()
     {
         // Restored corpses already have their saved pose; do not let them

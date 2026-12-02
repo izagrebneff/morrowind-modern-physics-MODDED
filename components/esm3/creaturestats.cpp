@@ -209,6 +209,14 @@ namespace ESM
             mRagdoll.push_back(std::move(bone));
         }
 
+        mFatalCutSourcePose.clear();
+        while (esm.isNextSub("FCBN"))
+        {
+            RagdollBone bone;
+            bone.mName = esm.getHString();
+            esm.getHNT(bone.mPose, "FCBP");
+            if (mFatalCutRegion) mFatalCutSourcePose.push_back(std::move(bone));
+        }
         mStuckProjectiles.clear();
         while (esm.isNextSub("STKA"))
         {
@@ -340,6 +348,12 @@ namespace ESM
             esm.writeHNT("RAGP", bone.mPose);
         }
 
+        if (mDead && mFatalCutRegion)
+            for (const RagdollBone& bone : mFatalCutSourcePose)
+            {
+                esm.writeHNString("FCBN", bone.mName);
+                esm.writeHNT("FCBP", bone.mPose);
+            }
         for (const StuckProjectile& projectile : mStuckProjectiles)
         {
             esm.writeHNRefId("STKA", projectile.mAmmo);
@@ -377,6 +391,7 @@ namespace ESM
         mRecalcDynamicStats = false;
         mDrawState = 0;
         mFatalCutRegion = 0;
+        mFatalCutSourcePose.clear();
         mRagdoll.clear();
         mStuckProjectiles.clear();
         mEmbeddedAmmo.clear();

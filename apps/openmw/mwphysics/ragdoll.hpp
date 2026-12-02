@@ -100,6 +100,7 @@ namespace MWPhysics
 
         /// Still and anchored: saved corpses start frozen instead of rattling again.
         void setAtRest();
+        bool restoreDetachedPose(const std::vector<std::pair<std::string, osg::Matrixf>>& poses);
 
         /// Freeze after at least three seconds when the body settles, or after six
         /// seconds of local jitter without net movement. Never freeze an ongoing fall.

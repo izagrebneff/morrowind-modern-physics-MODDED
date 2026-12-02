@@ -76,6 +76,7 @@ namespace MWMechanics
         std::deque<std::pair<ESM::RefNum, float>> mPendingMeleeSwingSides;
         std::vector<std::pair<std::string, osg::Matrixf>> mRagdollPose;
         unsigned mFatalCutRegion = 0;
+        std::vector<std::pair<std::string, osg::Matrixf>> mFatalCutSourcePose;
         std::vector<StuckProjectile> mStuckProjectiles;
         std::deque<PendingProjectileHit> mPendingProjectileHits;
         std::optional<PendingProjectileHit> mFatalProjectile;
@@ -289,7 +290,16 @@ namespace MWMechanics
         /// Where a dead body's ragdoll bones lie (world matrices; so it lies the same after loading, or coming back
         /// to it). Parents first.
         unsigned getFatalCutRegion() const { return mFatalCutRegion; }
-        void setFatalCutRegion(unsigned region) { mFatalCutRegion = region; }
+        void setFatalCutRegion(unsigned region)
+        {
+            mFatalCutRegion = region;
+            if (!region) mFatalCutSourcePose.clear();
+        }
+        void setFatalCutSourcePose(std::vector<std::pair<std::string, osg::Matrixf>> pose)
+        {
+            mFatalCutSourcePose = std::move(pose);
+        }
+        const auto& getFatalCutSourcePose() const { return mFatalCutSourcePose; }
         void setRagdollPose(std::vector<std::pair<std::string, osg::Matrixf>>&& pose)
         {
             mRagdollPose = std::move(pose);

@@ -18,3 +18,6 @@ Ports the upstream limb and waist renderer attachment methods and Dark Messiah c
 
 ## Stage 4b — head geometry and fresh-death activation
 Upstream anatomical head clipping and retained rig overrides ported. Fresh NPC death attempts a geometry transaction before detaching the physics joint. Missing cap textures or geometry failure preserves ordinary ragdoll. Inventory remains functional; equipment visuals on detached corpses are temporarily retained. Detached-pose save restoration and migration of HD blood to new geometry are not complete; at-rest restoration does not activate cuts. Original Dark Messiah cap textures required.
+
+## Stage 5 — intact source pose and unified settings
+Record source bone matrices before separation in optional FCBN/FCBP save subrecords. Restore geometry and physics from that pose, then place detached collision bodies in their saved final positions and freeze. Stage 4b detached saves without source pose fall back to ordinary death animation. OpenMW options consolidate all Modern Physics settings, including existing 0–100 fatal-cut probabilities, into one scroll page. Runtime validation pending; blood remapping and equipment rebuild remain separate work.

@@ -263,7 +263,7 @@ namespace MWMechanics
 
     void CreatureStats::resurrect()
     {
-        mFatalCutRegion = 0;
+        setFatalCutRegion(0);
         if (mDead)
         {
             mDynamic[0].setCurrent(mDynamic[0].getBase());
@@ -558,6 +558,18 @@ namespace MWMechanics
                     static_cast<float>(rotation.y()), static_cast<float>(rotation.z()),
                     static_cast<float>(rotation.w()), scale.x() } });
         }
+        state.mFatalCutSourcePose.clear();
+        if (state.mFatalCutRegion)
+            for (const auto& [bone, matrix] : mFatalCutSourcePose)
+            {
+                osg::Vec3f position, scale;
+                osg::Quat rotation, scaleOrientation;
+                matrix.decompose(position, rotation, scale, scaleOrientation);
+                state.mFatalCutSourcePose.push_back({ bone,
+                    { position.x(), position.y(), position.z(), static_cast<float>(rotation.x()),
+                        static_cast<float>(rotation.y()), static_cast<float>(rotation.z()),
+                        static_cast<float>(rotation.w()), scale.x() } });
+            }
         state.mStuckProjectiles.clear();
         for (const StuckProjectile& projectile : mStuckProjectiles)
         {
@@ -628,6 +640,15 @@ namespace MWMechanics
                 osg::Matrixf::scale(p[7], p[7], p[7]) * osg::Matrixf::rotate(osg::Quat(p[3], p[4], p[5], p[6]))
                     * osg::Matrixf::translate(p[0], p[1], p[2]));
         }
+        mFatalCutSourcePose.clear();
+        if (mFatalCutRegion)
+            for (const auto& bone : state.mFatalCutSourcePose)
+            {
+                const auto& p = bone.mPose;
+                mFatalCutSourcePose.emplace_back(bone.mName,
+                    osg::Matrixf::scale(p[7], p[7], p[7]) * osg::Matrixf::rotate(osg::Quat(p[3], p[4], p[5], p[6]))
+                        * osg::Matrixf::translate(p[0], p[1], p[2]));
+            }
         mStuckProjectiles.clear();
         for (const ESM::CreatureStats::StuckProjectile& projectile : state.mStuckProjectiles)
             mStuckProjectiles.push_back(

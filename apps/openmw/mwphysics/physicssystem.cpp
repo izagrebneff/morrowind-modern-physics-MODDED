@@ -755,6 +755,13 @@ namespace MWPhysics
         return found != mRagdolls.end() && found->second->detachRegion(region);
     }
 
+    bool PhysicsSystem::restoreDetachedRagdollPose(const MWWorld::ConstPtr& actor,
+        const std::vector<std::pair<std::string, osg::Matrixf>>& poses)
+    {
+        const auto found = mRagdolls.find(actor.mRef);
+        return found != mRagdolls.end() && found->second->restoreDetachedPose(poses);
+    }
+
     void PhysicsSystem::settleRagdoll(const MWWorld::ConstPtr& actor)
     {
         if (const auto found = mRagdolls.find(actor.mRef); found != mRagdolls.end())

@@ -97,6 +97,7 @@ namespace ESM
             std::array<float, 8> mPose;
         };
         std::vector<RagdollBone> mRagdoll;
+        std::vector<RagdollBone> mFatalCutSourcePose;
         uint32_t mFatalCutRegion = 0;
 
         /// A projectile stuck in the body, as shown: what it is, the bone it is in and where on that bone (a 4x4
