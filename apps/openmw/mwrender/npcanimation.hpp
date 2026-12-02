@@ -25,6 +25,9 @@ namespace MWSound
 namespace MWRender
 {
 
+    struct DecapitationGeometry;
+    struct LimbSeveringGeometry;
+    struct BisectionGeometry;
     class RotateController;
     class HeadAnimationTime;
 
@@ -45,6 +48,15 @@ namespace MWRender
 
     private:
         static const PartBoneMap sPartList;
+        std::unique_ptr<DecapitationGeometry> mDecapitation;
+        std::unique_ptr<LimbSeveringGeometry> mLimbSevering;
+        std::unique_ptr<BisectionGeometry> mBisection;
+        std::array<bool, ESM::PRT_Count> mLimbReplacedParts{};
+        int mLimbSeveringFailure = 0, mBisectionFailure = 0;
+        osg::ref_ptr<osg::StateSet> mDecapitationCapState, mDecapitationHeadCapState;
+        bool prewarmDecapitationMaterial();
+        bool rebuildSeveredLimbs(unsigned mask);
+        bool rebuildSeveredTorso();
 
         // Bounded Parts
         PartHolderPtr mObjectParts[ESM::PRT_Count];

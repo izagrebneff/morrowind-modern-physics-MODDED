@@ -12,3 +12,6 @@ Fatal melee contact selection, strict weapon whitelist, per-region probabilities
 
 ## Stage 3 — physics interface
 Ports the existing Brutal controller handoff into the fork scheduler, exposes a guarded single-region constraint detach for standard humanoids and prevents intentional separation from triggering the distance-based ragdoll failure detector. Not called until visual geometry can be committed together with physics. Fragment save/restore and the renderer transaction remain pending.
+
+## Stage 4a — renderer attachment
+Ports the upstream limb and waist renderer attachment methods and Dark Messiah cap material loading, with per-NPC ownership. No combat activation yet. Material files must be present in VFS; no fallback or game assets distributed. Blood transfer and equipment rebuild on detached actors are not yet integrated. Head attachment is pending.

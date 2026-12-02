@@ -1,4 +1,13 @@
 #include "npcanimation.hpp"
+#include "decapitation.hpp"
+#include "limbsevering.hpp"
+#include "bisection.hpp"
+#include <chrono>
+#include <mutex>
+#include <tuple>
+#include <osg/Texture2D>
+#include <components/resource/imagemanager.hpp>
+#include <components/sceneutil/texturetype.hpp>
 
 #include <osg/Depth>
 #include <osg/MatrixTransform>
@@ -262,6 +271,9 @@ namespace MWRender
 
     NpcAnimation::~NpcAnimation()
     {
+        mLimbSevering.reset();
+        mBisection.reset();
+        mDecapitation.reset();
         mAmmunition.reset();
     }
 
@@ -488,8 +500,409 @@ namespace MWRender
             stateset->setRenderBinToInherit();
     }
 
+    bool NpcAnimation::rebuildSeveredLimbs(unsigned mask)
+    {
+        const auto started = std::chrono::steady_clock::now();
+        mLimbSeveringFailure = 1;
+        if (!mask || (mask & ~15u) || mDecapitation || mBisection || mPtr == MWMechanics::getPlayer()
+            || mNpcType == Type_Werewolf || mViewMode != VM_Normal) return false;
+        const auto& nodes = getNodeMap();
+        using WeakBoneMap = std::unordered_map<std::string, osg::observer_ptr<osg::MatrixTransform>,
+            Misc::StringUtils::CiHash, Misc::StringUtils::CiEqual>;
+        auto liveNodes = std::make_shared<WeakBoneMap>();
+        for (const auto& [name, node] : nodes) liveNodes->emplace(name, node.get());
+        const LimbSeveringGeometry::BoneWorld liveBones = [liveNodes](std::string_view name) -> std::optional<osg::Matrixf> {
+            const auto found = liveNodes->find(std::string(name));
+            osg::ref_ptr<osg::MatrixTransform> node;
+            if (found == liveNodes->end() || !found->second.lock(node)) return {};
+            const auto paths = node->getParentalNodePaths();
+            if (paths.empty()) return {};
+            return osg::computeLocalToWorld(paths.front());
+        };
+        const auto descendant = [&](std::string_view name, std::string_view ancestor) {
+            const auto found = nodes.find(std::string(name));
+            if (found == nodes.end()) return false;
+            const auto paths = found->second->getParentalNodePaths();
+            if (paths.empty()) return false;
+            return std::any_of(paths.front().begin(), paths.front().end(), [&](const auto* node) {
+                return Misc::StringUtils::ciEqual(node->getName(), ancestor);
+            });
+        };
+        std::vector<LimbSeveringGeometry::Cut> cuts;
+        std::vector<std::string> nextBones;
+        for (const auto& [bit, name, parent, child, next] : {
+                 std::tuple{ 1u, "leftLeg", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot" },
+                 std::tuple{ 2u, "rightLeg", "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot" },
+                 std::tuple{ 4u, "leftArm", "Bip01 L Clavicle", "Bip01 L UpperArm", "Bip01 L Forearm" },
+                 std::tuple{ 8u, "rightArm", "Bip01 R Clavicle", "Bip01 R UpperArm", "Bip01 R Forearm" } })
+            if (mask & bit)
+            {
+                if (!liveBones(parent) || !liveBones(child) || !liveBones(next)) return false;
+                LimbSeveringGeometry::Cut cut;
+                cut.bit = bit; cut.name = name; cut.parent = parent; cut.child = child;
+                cuts.push_back(std::move(cut));
+                nextBones.emplace_back(next);
+            }
+        const LimbSeveringGeometry::BoneRegion boneRegion = [&](std::string_view name) {
+            for (unsigned i = 0; i < cuts.size(); ++i)
+                if (descendant(name, cuts[i].child)) return i + 1;
+            return 0u;
+        };
+        const LimbSeveringGeometry::BoneTargets boneTargets = [&](std::string_view name) {
+            unsigned targets = 0;
+            for (const auto& cut : cuts) if (descendant(name, cut.parent)) targets |= cut.bit;
+            return targets;
+        };
+        const LimbSeveringGeometry::BoneTargets distalTargets = [&](std::string_view name) {
+            unsigned targets = 0;
+            for (const auto& cut : cuts)
+                if (!Misc::StringUtils::ciEqual(name, cut.child) && descendant(name, cut.child)) targets |= cut.bit;
+            return targets;
+        };
+        // Reconstruct each original joint while rebuilding equipment on an already
+        // detached ragdoll. Replacement coordinates are then attached to the live
+        // fragment bone, so there is no teleport or double application of its pose.
+        const LimbSeveringGeometry::BoneWorld posedBones = [&](std::string_view name) -> std::optional<osg::Matrixf> {
+            auto result = liveBones(name);
+            if (result && mLimbSevering)
+                for (const auto& previous : mLimbSevering->cuts)
+                    if (descendant(name, previous.child))
+                    {
+                        const auto actual = liveBones(previous.child), parent = liveBones(previous.parent);
+                        if (actual && parent)
+                            *result *= osg::Matrixf::inverse(*actual) * previous.childInParent * *parent;
+                        break;
+                    }
+            return result;
+        };
+        for (std::size_t i = 0; i < cuts.size(); ++i)
+        {
+            auto& cut = cuts[i];
+            cut.parentWorld = *posedBones(cut.parent);
+            cut.childWorld = *posedBones(cut.child);
+            cut.normal = posedBones(nextBones[i])->getTrans() - cut.childWorld.getTrans();
+            cut.length = cut.normal.normalize();
+            if (cut.length < .1f) return false;
+            // The cut lies just inside the calf/upper arm. This includes modular
+            // skin and armor whose proximal end is exactly on the joint seam.
+            cut.distance = std::clamp(cut.length * .075f, .75f, 2.5f);
+            if (mLimbSevering)
+                for (const auto& previous : mLimbSevering->cuts)
+                    if (previous.bit == cut.bit) cut.distance = previous.distance;
+            cut.center = cut.childWorld.getTrans() + cut.normal * cut.distance;
+        }
+        try
+        {
+            mLimbSeveringFailure = 2;
+            std::vector<DecapitationGeometry::Snapshot> snapshots;
+            std::array<bool, ESM::PRT_Count> replaced{};
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+            {
+                if (!mObjectParts[part] || part == ESM::PRT_Head || part == ESM::PRT_Hair
+                    || part == ESM::PRT_Shield || part == ESM::PRT_Weapon) continue;
+                bool relevant = false;
+                // A rigged full-body garment can live in any part slot. Inspect
+                // its actual bones so that no skin bridge survives the cut.
+                DecapitationGeometry::RetainedRigVisitor retained;
+                retained.setNodeMaskOverride(~0u);
+                retained.snapshot(mObjectParts[part]->getNode());
+                for (const auto& [rig, path] : retained.rigs)
+                    for (const auto& name : rig->getInfluencingBoneNames())
+                        if (boneTargets(name) && !rig->getVerticesInfluencedBy(name).empty()) relevant = true;
+                const auto paths = mObjectParts[part]->getNode()->getParentalNodePaths();
+                if (!paths.empty())
+                    for (const auto* node : paths.front()) if (boneTargets(node->getName())) relevant = true;
+                if (!relevant) continue;
+                const std::size_t first = snapshots.size();
+                DecapitationGeometry::SnapshotVisitor visitor(snapshots, posedBones, osg::Matrixf::identity(), false);
+                visitor.snapshot(mObjectParts[part]->getNode());
+                if (visitor.failed) return false;
+                for (std::size_t i = first; i < snapshots.size(); ++i)
+                {
+                    auto& snapshot = snapshots[i];
+                    if (dynamic_cast<SceneUtil::RigGeometry*>(snapshot.sourceDrawable.get())) continue;
+                    for (auto node = snapshot.sourcePath.rbegin(); node != snapshot.sourcePath.rend(); ++node)
+                        if (const auto actual = liveBones((*node)->getName()))
+                        {
+                            const auto posed = posedBones((*node)->getName());
+                            const auto correction = osg::Matrixf::inverse(*actual) * *posed;
+                            for (auto& p : *static_cast<osg::Vec3Array*>(snapshot.geometry->getVertexArray())) p = p * correction;
+                            if (auto* normals = dynamic_cast<osg::Vec3Array*>(snapshot.geometry->getNormalArray()))
+                                for (auto& n : *normals) n = osg::Matrixf::transform3x3(n, correction);
+                            if (auto* tangents = dynamic_cast<osg::Vec4Array*>(snapshot.geometry->getTexCoordArray(7)))
+                                for (auto& t : *tangents) t = osg::Vec4f(osg::Matrixf::transform3x3(
+                                    osg::Vec3f(t.x(), t.y(), t.z()), correction), t.w());
+                            break;
+                        }
+                }
+                replaced[part] = snapshots.size() > first;
+            }
+            if (!prewarmDecapitationMaterial()) { mLimbSeveringFailure = 11; return false; }
+            auto prepared = std::make_unique<LimbSeveringGeometry>();
+            if (!prepared->build(snapshots, cuts, posedBones, liveBones, boneRegion, boneTargets, distalTargets,
+                    mDecapitationCapState, mDecapitationHeadCapState))
+            {
+                mLimbSeveringFailure = prepared->failure;
+                Log(Debug::Warning) << "Procedural limb separation unavailable, stage " << mLimbSeveringFailure;
+                return false;
+            }
+            for (const auto& region : prepared->regions) mResourceSystem->getSceneManager()->recreateShaders(region);
+            for (const auto& cut : prepared->cuts)
+                for (const auto& cap : cut.caps) mResourceSystem->getSceneManager()->recreateShaders(cap);
+            prepared->prepareDrawBuffers();
+            // Stage every attachment while hidden. Allocation or attachment
+            // failure destroys only this candidate; the old visible state remains.
+            for (const auto& anchor : prepared->anchors) if (nodes.find(anchor) == nodes.end()) return false;
+            for (const auto& cut : prepared->cuts)
+                if (nodes.find(cut.parent) == nodes.end() || nodes.find(cut.child) == nodes.end()) return false;
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+                if (replaced[part] && mObjectParts[part])
+                    prepared->originals.emplace_back(mObjectParts[part]->getNode(), 0);
+            for (std::size_t i = 0; i < prepared->regions.size(); ++i)
+            {
+                prepared->regions[i]->setNodeMask(0);
+                if (!nodes.at(prepared->anchors[i])->addChild(prepared->regions[i])) return false;
+            }
+            for (const auto& cut : prepared->cuts)
+            {
+                cut.caps[0]->setNodeMask(0); cut.caps[1]->setNodeMask(0);
+                if (!nodes.at(cut.parent)->addChild(cut.caps[0])
+                    || !nodes.at(cut.child)->addChild(cut.caps[1])) return false;
+            }
+            if (mLimbSevering) mLimbSevering->restore();
+            for (auto& [node, oldMask] : prepared->originals)
+            {
+                oldMask = node->getNodeMask();
+                node->setNodeMask(0);
+            }
+            for (const auto& region : prepared->regions) region->setNodeMask(~0u);
+            for (const auto& cut : prepared->cuts)
+                for (const auto& cap : cut.caps) cap->setNodeMask(~0u);
+            prepared->committed = true;
+            prepared->preparationMilliseconds = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - started).count();
+            mLimbReplacedParts = replaced;
+            mLimbSevering = std::move(prepared);
+            mLimbSeveringFailure = 0;
+            return true;
+        }
+        catch (const std::exception& error)
+        {
+            Log(Debug::Warning) << "Procedural limb separation rejected: " << error.what();
+            return false;
+        }
+    }
+
+
+    bool NpcAnimation::rebuildSeveredTorso()
+    {
+        const auto started = std::chrono::steady_clock::now();
+        mBisectionFailure = 1;
+        if (mDecapitation || mLimbSevering || mPtr == MWMechanics::getPlayer()
+            || mNpcType == Type_Werewolf || mViewMode != VM_Normal)
+            return false;
+        const auto pelvis = getBoneWorldMatrix("Bip01 Pelvis"), actualSpine = getBoneWorldMatrix("Bip01 Spine1"),
+            actualNeck = getBoneWorldMatrix("Bip01 Neck");
+        const auto& nodes = getNodeMap();
+        const auto lowerNode = nodes.find("Bip01 Pelvis"), upperNode = nodes.find("Bip01 Spine1");
+        if (!pelvis || !actualSpine || !actualNeck || lowerNode == nodes.end() || upperNode == nodes.end())
+            return false;
+        const osg::Matrixf spine = mBisection ? mBisection->spineInPelvis * *pelvis : *actualSpine;
+        const osg::Matrixf correction = osg::Matrixf::inverse(*actualSpine) * spine;
+        osg::Vec3f axis = ((*actualNeck) * correction).getTrans() - pelvis->getTrans();
+        if (axis.normalize() < .1f) return false;
+        using WeakBoneMap = std::unordered_map<std::string, osg::observer_ptr<osg::MatrixTransform>,
+            Misc::StringUtils::CiHash, Misc::StringUtils::CiEqual>;
+        auto liveNodes = std::make_shared<WeakBoneMap>();
+        for (const auto& [name, node] : nodes) liveNodes->emplace(name, node.get());
+        // Cull may outlive the animation owner while the renderer releases the
+        // previous frame. Never retain a callback into a raw NpcAnimation here.
+        const BisectionGeometry::BoneWorld liveBoneWorld = [liveNodes](std::string_view name) -> std::optional<osg::Matrixf> {
+            const auto found = liveNodes->find(std::string(name));
+            osg::ref_ptr<osg::MatrixTransform> node;
+            if (found == liveNodes->end() || !found->second.lock(node)) return {};
+            const auto paths = node->getParentalNodePaths();
+            if (paths.empty()) return {};
+            return osg::computeLocalToWorld(paths.front());
+        };
+        const BisectionGeometry::BoneSide boneSide = [&](std::string_view name) {
+            const auto found = nodes.find(std::string(name));
+            if (found == nodes.end()) return -1;
+            const auto paths = found->second->getParentalNodePaths();
+            if (paths.empty()) return -1;
+            for (const auto* node : paths.front())
+                if (Misc::StringUtils::ciEqual(node->getName(), "Bip01 Spine1")) return 1;
+            return 0;
+        };
+        const BisectionGeometry::BoneWorld boneWorld = [&](std::string_view name) -> std::optional<osg::Matrixf> {
+            auto matrix = liveBoneWorld(name);
+            if (matrix && boneSide(name) == 1) *matrix *= correction;
+            return matrix;
+        };
+        const BisectionGeometry::LimbSide limbSide = [&](std::string_view name) {
+            const auto found = nodes.find(std::string(name));
+            if (found == nodes.end()) return -1;
+            const auto paths = found->second->getParentalNodePaths();
+            if (paths.empty()) return -1;
+            for (const auto* node : paths.front())
+            {
+                for (const auto* upper : { "Bip01 L Clavicle", "Bip01 R Clavicle", "Bip01 L UpperArm",
+                         "Bip01 R UpperArm", "Bip01 Neck" })
+                    if (Misc::StringUtils::ciEqual(node->getName(), upper)) return 1;
+                for (const auto* lower : { "Bip01 L Thigh", "Bip01 R Thigh", "Bip01 Tail" })
+                    if (Misc::StringUtils::ciEqual(node->getName(), lower)) return 0;
+            }
+            return -1;
+        };
+        try
+        {
+            mBisectionFailure = 2;
+            std::vector<DecapitationGeometry::Snapshot> snapshots;
+            // A custom full-body mesh installed in an extremity slot must not
+            // remain as an uncut skin bridge. Ordinary modular limbs stay on
+            // their existing bone branch and do not enter the clipping path.
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+                if (part != ESM::PRT_Cuirass && part != ESM::PRT_Groin && part != ESM::PRT_Skirt
+                    && mObjectParts[part])
+                {
+                    DecapitationGeometry::RetainedRigVisitor retained;
+                    retained.snapshot(mObjectParts[part]->getNode());
+                    for (const auto& [rig, path] : retained.rigs)
+                    {
+                        unsigned branches = 0;
+                        for (const auto& name : rig->getInfluencingBoneNames())
+                            if (!rig->getVerticesInfluencedBy(name).empty())
+                            {
+                                const int side = boneSide(name);
+                                if (side < 0) { mBisectionFailure = 13; return false; }
+                                branches |= 1u << side;
+                            }
+                        if (branches == 3) { mBisectionFailure = 13; return false; }
+                    }
+                }
+            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin, ESM::PRT_Skirt })
+                if (mObjectParts[part])
+                {
+                    DecapitationGeometry::SnapshotVisitor visitor(snapshots, boneWorld, osg::Matrixf::identity(), false);
+                    const std::size_t first = snapshots.size();
+                    visitor.snapshot(mObjectParts[part]->getNode());
+                    if (visitor.failed) return false;
+                    for (std::size_t i = first; i < snapshots.size(); ++i)
+                    {
+                        auto& snapshot = snapshots[i];
+                        if (dynamic_cast<SceneUtil::RigGeometry*>(snapshot.sourceDrawable.get())) continue;
+                        const bool upper = std::any_of(snapshot.sourcePath.begin(), snapshot.sourcePath.end(),
+                            [](const auto* node) { return Misc::StringUtils::ciEqual(node->getName(), "Bip01 Spine1"); });
+                        if (!upper) continue;
+                        for (auto& p : *static_cast<osg::Vec3Array*>(snapshot.geometry->getVertexArray())) p = p * correction;
+                        if (auto* normals = dynamic_cast<osg::Vec3Array*>(snapshot.geometry->getNormalArray()))
+                            for (auto& n : *normals) n = osg::Matrixf::transform3x3(n, correction);
+                        if (auto* tangents = dynamic_cast<osg::Vec4Array*>(snapshot.geometry->getTexCoordArray(7)))
+                            for (auto& t : *tangents) t = osg::Vec4f(osg::Matrixf::transform3x3(
+                                osg::Vec3f(t.x(), t.y(), t.z()), correction), t.w());
+                    }
+                }
+            if (!prewarmDecapitationMaterial()) { mBisectionFailure = 11; return false; }
+            std::unique_ptr<BisectionGeometry> prepared;
+            // Strict intersections can coincide with a source seam or vertex.
+            // Search only inside a narrow anatomical band around the waist joint.
+            for (float offset : { 0.f, .125f, -.125f, .5f, -.5f, 1.f, -1.f, 2.f, -2.f })
+            {
+                auto candidate = std::make_unique<BisectionGeometry>();
+                if (candidate->build(snapshots, boneWorld, liveBoneWorld, boneSide, limbSide, *pelvis, spine, axis,
+                        offset, mDecapitationCapState, mDecapitationHeadCapState))
+                { prepared = std::move(candidate); break; }
+                mBisectionFailure = candidate->failure;
+            }
+            if (!prepared)
+            {
+                Log(Debug::Warning) << "Procedural waist separation unavailable, stage " << mBisectionFailure;
+                return false;
+            }
+            mResourceSystem->getSceneManager()->recreateShaders(prepared->lower);
+            mResourceSystem->getSceneManager()->recreateShaders(prepared->upper);
+            prepared->prepareDrawBuffers();
+            // Geometry, contours, materials, and both draw buffers are ready.
+            // This is the only mutation of the actor's visible source graph.
+            if (mBisection) mBisection->restore();
+            for (auto part : { ESM::PRT_Cuirass, ESM::PRT_Groin, ESM::PRT_Skirt })
+                if (mObjectParts[part])
+                {
+                    auto node = mObjectParts[part]->getNode();
+                    prepared->originals.emplace_back(node, node->getNodeMask());
+                }
+            for (const auto& [node, mask] : prepared->originals) node->setNodeMask(0);
+            lowerNode->second->addChild(prepared->lower);
+            upperNode->second->addChild(prepared->upper);
+            prepared->committed = true;
+            prepared->preparationMilliseconds = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - started).count();
+            mBisection = std::move(prepared);
+            mBisectionFailure = 0;
+            return true;
+        }
+        catch (const std::exception& error)
+        {
+            Log(Debug::Warning) << "Procedural waist separation rejected: " << error.what();
+            return false;
+        }
+    }
+
+
+    bool NpcAnimation::prewarmDecapitationMaterial()
+    {
+        if(mDecapitationCapState&&mDecapitationHeadCapState)return true;
+        if(mPtr==MWMechanics::getPlayer()||mViewMode!=VM_Normal)return false;
+        static std::mutex mutex;
+        using MaterialPair=std::array<osg::observer_ptr<osg::StateSet>,2>;
+        static std::map<Resource::ResourceSystem*,MaterialPair> materials;
+        std::lock_guard lock(mutex);
+        auto& cached=materials[mResourceSystem];
+        if(cached[0].lock(mDecapitationCapState)&&cached[1].lock(mDecapitationHeadCapState))return true;
+        try
+        {
+            std::array<osg::ref_ptr<osg::StateSet>,2> prepared;
+            for(unsigned side=0;side<2;++side)
+            {
+                const VFS::Path::NormalizedView original(side?"textures/brutal_dm/cut_head.png":"textures/brutal_dm/cut_body.png");
+                const auto path=original;
+                if(!mResourceSystem->getVFS()->exists(path))return false;
+                osg::ref_ptr<osg::Texture2D> texture=new osg::Texture2D(mResourceSystem->getImageManager()->getImage(path));
+                texture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
+                texture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
+                texture->setResizeNonPowerOfTwoHint(false);
+                mResourceSystem->getSceneManager()->applyFilterSettings(texture);
+                osg::ref_ptr<osg::StateSet> state=new osg::StateSet;
+                osg::ref_ptr<osg::Material> material=new osg::Material;
+                material->setDiffuse(osg::Material::FRONT_AND_BACK,osg::Vec4(1,1,1,1));
+                material->setAmbient(osg::Material::FRONT_AND_BACK,osg::Vec4(.6f,.6f,.6f,1));
+                state->setAttributeAndModes(material,osg::StateAttribute::ON);
+                state->setMode(GL_LIGHTING,osg::StateAttribute::ON);
+                state->setMode(GL_CULL_FACE,osg::StateAttribute::ON);
+                state->setMode(GL_BLEND,osg::StateAttribute::OFF);
+                state->setAttributeAndModes(new SceneUtil::AutoDepth);
+                state->setTextureAttributeAndModes(0,texture,osg::StateAttribute::ON);
+                state->setTextureAttribute(0,new SceneUtil::TextureType("diffuseMap"));
+                const std::vector<DecapitationGeometry::Vertex> vertices{
+                    {osg::Vec3f(0,0,0),osg::Vec3f(0,0,1),osg::Vec2f(0,0),osg::Vec4f(1,1,1,1)},
+                    {osg::Vec3f(1,0,0),osg::Vec3f(0,0,1),osg::Vec2f(1,0),osg::Vec4f(1,1,1,1)},
+                    {osg::Vec3f(0,1,0),osg::Vec3f(0,0,1),osg::Vec2f(0,1),osg::Vec4f(1,1,1,1)}};
+                auto warm=DecapitationGeometry::makeGeometry(vertices,state,osg::Matrixf::identity());
+                mResourceSystem->getSceneManager()->recreateShaders(warm);
+                prepared[side]=warm->getStateSet();cached[side]=prepared[side];
+            }
+            mDecapitationCapState=prepared[0];mDecapitationHeadCapState=prepared[1];return true;
+        }
+        catch(const std::exception& error)
+        {Log(Debug::Warning)<<"Could not prewarm neck material: "<<error.what();return false;}
+    }
+
+
     void NpcAnimation::rebuild()
     {
+        mLimbSevering.reset();
+        mBisection.reset();
+        mDecapitation.reset();
         mScabbard.reset();
         mHolsteredShield.reset();
         updateNpcBase();
@@ -628,6 +1041,9 @@ namespace MWRender
 
     void NpcAnimation::updateParts()
     {
+        mLimbSevering.reset();
+        mBisection.reset();
+        mDecapitation.reset();
         if (!mObjectRoot.get())
             return;
 
