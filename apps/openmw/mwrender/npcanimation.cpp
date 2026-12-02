@@ -7,6 +7,7 @@
 #include <mutex>
 #include <tuple>
 #include <osg/Texture2D>
+#include <osg/Image>
 #include <components/resource/imagemanager.hpp>
 #include <components/sceneutil/texturetype.hpp>
 
@@ -1104,10 +1105,15 @@ namespace MWRender
     bool NpcAnimation::prepareFatalCut(unsigned region)
     {
         if (mLimbSevering || mBisection || mDecapitation) return false;
-        if (region==16) return rebuildSeveredHead();
-        if (region==32) return rebuildSeveredTorso();
-        if (region==1 || region==2 || region==4 || region==8) return rebuildSeveredLimbs(region);
-        return false;
+        bool ready = false;
+        int failure = 0;
+        if (region == 16) { ready = rebuildSeveredHead(); failure = mDecapitationFailure; }
+        else if (region == 32) { ready = rebuildSeveredTorso(); failure = mBisectionFailure; }
+        else if (region == 1 || region == 2 || region == 4 || region == 8)
+        { ready = rebuildSeveredLimbs(region); failure = mLimbSeveringFailure; }
+        Log(Debug::Info) << "[Dismemberment] Geometry region " << region
+            << " ready " << ready << " failure stage " << failure;
+        return ready;
     }
 
     void NpcAnimation::clearFatalCutGeometry()
@@ -1134,8 +1140,28 @@ namespace MWRender
             {
                 const VFS::Path::NormalizedView original(side?"textures/brutal_dm/cut_head.png":"textures/brutal_dm/cut_body.png");
                 const auto path=original;
-                if(!mResourceSystem->getVFS()->exists(path))return false;
-                osg::ref_ptr<osg::Texture2D> texture=new osg::Texture2D(mResourceSystem->getImageManager()->getImage(path));
+                osg::ref_ptr<osg::Image> image;
+                if (mResourceSystem->getVFS()->exists(path))
+                    image = mResourceSystem->getImageManager()->getImage(path);
+                else
+                {
+                    // A standalone fork must not require external game assets to cut.
+                    // Opaque neutral dark-red cap, shared through the material cache.
+                    image = new osg::Image;
+                    image->allocateImage(32, 32, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+                    for (int y = 0; y < 32; ++y)
+                        for (int x = 0; x < 32; ++x)
+                        {
+                            auto* pixel = image->data(x, y);
+                            const unsigned shade = (x * 17u + y * 31u + x * y * 7u) % 23u;
+                            pixel[0] = static_cast<unsigned char>(92u + shade);
+                            pixel[1] = static_cast<unsigned char>(25u + shade / 3u);
+                            pixel[2] = static_cast<unsigned char>(22u + shade / 4u);
+                            pixel[3] = 255;
+                        }
+                    Log(Debug::Info) << "[Dismemberment] Using built-in cap material, side " << side;
+                }
+                osg::ref_ptr<osg::Texture2D> texture = new osg::Texture2D(image.get());
                 texture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
                 texture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
                 texture->setResizeNonPowerOfTwoHint(false);

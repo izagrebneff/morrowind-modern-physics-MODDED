@@ -1505,7 +1505,13 @@ namespace MWWorld
     {
         if (!makeRagdollBody(actor, kick, allowOnePiece))
         {
-            if (actor.getClass().isNpc()) actor.getClass().getCreatureStats(actor).setFatalCutRegion(0);
+            if (actor.getClass().isNpc())
+            {
+                auto& stats = actor.getClass().getCreatureStats(actor);
+                if (stats.getFatalCutRegion())
+                    Log(Debug::Warning) << "[Dismemberment] Ragdoll creation failed for region " << stats.getFatalCutRegion();
+                stats.setFatalCutRegion(0);
+            }
             return false;
         }
         if (actor.getClass().isNpc())
@@ -1532,8 +1538,10 @@ namespace MWWorld
                     }
                     stats.setFatalCutSourcePose(std::move(source));
                 }
-                const bool ready = npc && npc->prepareFatalCut(region)
-                    && mPhysics->detachRagdollRegion(actor, region, atRest);
+                const bool geometryReady = npc && npc->prepareFatalCut(region);
+                const bool ready = geometryReady && mPhysics->detachRagdollRegion(actor, region, atRest);
+                Log(Debug::Info) << "[Dismemberment] Region " << region
+                    << " geometry " << geometryReady << " physics " << ready << " restore " << atRest;
                 const bool restored = ready && (!atRest
                     || mPhysics->restoreDetachedRagdollPose(actor, stats.getRagdollPose()));
                 if (!restored)

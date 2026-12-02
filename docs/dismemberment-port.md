@@ -24,3 +24,6 @@ Record source bone matrices before separation in optional FCBN/FCBP save subreco
 
 ## Stage 6: live bilingual controls
 The OpenMW tab has 20 controls in four sections. Physical blood uses one master switch; legacy per-source keys remain readable but are ignored. Ragdoll disabling affects new deaths, not existing saved bodies. Auto-freeze affects new settling, not restored poses. Death and magic kick scales are independent of corpse hits. Weapon weight adjusts intermediate cut chances around a 15-unit reference, preserving exact 0/100 endpoints. Fragment separation adds 40 units/s at 100%, never on restore. TheyBleed bridge, equipment rebuilding and blood transfer remain separate work. The existing atlas still caps 2048 at 1024.
+
+## Stage 6a: standalone cap material and diagnostics
+Missing optional external cap textures no longer abort cuts. An opaque generated material is used instead, with original textures preferred if installed. Log records geometry failure stage and physics detach outcome for every attempted cut. Runtime validation pending.
