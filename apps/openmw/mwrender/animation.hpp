@@ -241,7 +241,7 @@ namespace MWRender
         bool mMeleeBloodRestored = false;
         bool restoreMeleeBlood();
         static osg::Texture2D* getMeleeBloodTexture(Resource::ResourceSystem* resources, unsigned style);
-        static osg::Texture2DArray* getMeleeBloodArray(Resource::ResourceSystem* resources);
+        static osg::Texture2D* getMeleeBloodArray(Resource::ResourceSystem* resources);
         void prewarmMeleeBloodPrograms();
 
         MWWorld::Ptr mPtr;
