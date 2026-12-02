@@ -57,6 +57,8 @@ namespace MWRender
         bool prewarmDecapitationMaterial();
         bool rebuildSeveredLimbs(unsigned mask);
         bool rebuildSeveredTorso();
+        bool rebuildSeveredHead();
+        int mDecapitationFailure = 0;
 
         // Bounded Parts
         PartHolderPtr mObjectParts[ESM::PRT_Count];
@@ -135,6 +137,8 @@ namespace MWRender
             Resource::ResourceSystem* resourceSystem, bool disableSounds = false, ViewMode viewMode = VM_Normal,
             float firstPersonFieldOfView = 55.f);
         virtual ~NpcAnimation();
+        bool prepareFatalCut(unsigned region);
+        void clearFatalCutGeometry();
 
         void enableHeadAnimation(bool enable) override;
 

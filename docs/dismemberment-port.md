@@ -15,3 +15,6 @@ Ports the existing Brutal controller handoff into the fork scheduler, exposes a 
 
 ## Stage 4a — renderer attachment
 Ports the upstream limb and waist renderer attachment methods and Dark Messiah cap material loading, with per-NPC ownership. No combat activation yet. Material files must be present in VFS; no fallback or game assets distributed. Blood transfer and equipment rebuild on detached actors are not yet integrated. Head attachment is pending.
+
+## Stage 4b — head geometry and fresh-death activation
+Upstream anatomical head clipping and retained rig overrides ported. Fresh NPC death attempts a geometry transaction before detaching the physics joint. Missing cap textures or geometry failure preserves ordinary ragdoll. Inventory remains functional; equipment visuals on detached corpses are temporarily retained. Detached-pose save restoration and migration of HD blood to new geometry are not complete; at-rest restoration does not activate cuts. Original Dark Messiah cap textures required.

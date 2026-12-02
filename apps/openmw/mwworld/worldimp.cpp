@@ -1505,6 +1505,24 @@ namespace MWWorld
     {
         if (!makeRagdollBody(actor, kick, allowOnePiece))
             return false;
+        if (!atRest && actor.getClass().isNpc())
+        {
+            auto& stats=actor.getClass().getCreatureStats(actor);
+            const unsigned region=stats.getFatalCutRegion();
+            if (region && stats.isDead())
+            {
+                auto* npc=dynamic_cast<MWRender::NpcAnimation*>(mRendering->getAnimation(actor));
+                if (npc && npc->prepareFatalCut(region))
+                {
+                    if (!mPhysics->detachRagdollRegion(actor,region))
+                    {
+                        npc->clearFatalCutGeometry();
+                        stats.setFatalCutRegion(0);
+                    }
+                }
+                else stats.setFatalCutRegion(0);
+            }
+        }
         if (atRest)
             mPhysics->settleRagdoll(actor);
         return true;
