@@ -1656,13 +1656,13 @@ namespace MWRender
             if (color == "magic_shock") return osg::Vec3f(.16f,.075f,.22f);
             if (color == "magic_poison") return osg::Vec3f(.29f,.56f,.075f);
             if (color == "magic_damage") return osg::Vec3f(.30f,.10f,.42f);
-            if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f);
-            if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f);
-            if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f);
-            if (color == "tx_blood_orange.dds") return osg::Vec3f(.88f, .24f, .025f);
-            if (color == "tx_blood_white.dds") return osg::Vec3f(.88f, .88f, .88f);
-            if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f);
             const float brightness = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodBrightness), 10, 100) / 100.f;
+            if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f) * brightness;
+            if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f) * brightness;
+            if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f) * brightness;
+            if (color == "tx_blood_orange.dds") return osg::Vec3f(.88f, .24f, .025f) * brightness;
+            if (color == "tx_blood_white.dds") return osg::Vec3f(.88f, .88f, .88f) * brightness;
+            if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f) * brightness;
             return osg::Vec3f(.46f, .025f, .018f) * brightness;
         }
 
