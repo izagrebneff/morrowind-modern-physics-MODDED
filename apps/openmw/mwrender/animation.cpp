@@ -1812,59 +1812,41 @@ namespace MWRender
         return texture.get();
     }
 
-    // One layer per stable saved style ID. No atlas padding or cross-layer bleeding.
-    osg::Texture2DArray* Animation::getMeleeBloodArray(Resource::ResourceSystem* resources)
+    // Conventional 2D atlas: same sampler and texture target as the working build.
+    osg::Texture2D* Animation::getMeleeBloodArray(Resource::ResourceSystem* resources)
     {
-        static osg::ref_ptr<osg::Texture2DArray> array;
-        if (array) return array.get();
+        static osg::ref_ptr<osg::Texture2D> atlas;
+        if (atlas) return atlas.get();
         const int quality = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodTextureQuality), 0, 3);
-        const int side = 256 << quality;
+        const int tile = 256 << std::min(quality, 2);
+        constexpr int cols = 8, rows = 9, pad = 2;
         const auto started = std::chrono::steady_clock::now();
-        osg::ref_ptr<osg::Texture2DArray> prepared = new osg::Texture2DArray;
-        prepared->setTextureSize(side, side, 70);
-        prepared->setInternalFormat(GL_RGBA8);
-        prepared->setResizeNonPowerOfTwoHint(false);
-        prepared->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
-        prepared->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
-        prepared->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
-        prepared->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
-        osg::ref_ptr<osg::Image> blank = new osg::Image;
-        blank->allocateImage(side, side, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-        std::memset(blank->data(), 0, static_cast<std::size_t>(side)*side*4);
-        std::map<const osg::Image*, osg::ref_ptr<osg::Image>> converted;
-        for (unsigned style = 0; style < 70; ++style)
+        osg::ref_ptr<osg::Image> image = new osg::Image;
+        image->allocateImage(cols*tile, rows*tile, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+        std::memset(image->data(), 0, static_cast<std::size_t>(cols)*rows*tile*tile*4);
+        for (unsigned style=0; style<70; ++style)
         {
             auto* texture = getMeleeBloodTexture(resources, style);
             const auto* src = texture ? texture->getImage() : nullptr;
-            if (!src || src->s() <= 0 || src->t() <= 0)
-            { prepared->setImage(style, blank); continue; }
-            auto& image = converted[src];
-            if (!image)
-            {
-                image = new osg::Image;
-                image->allocateImage(side, side, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-                if (src->s() == side && src->t() == side && src->getPixelFormat() == GL_RGBA
-                    && src->getDataType() == GL_UNSIGNED_BYTE)
+            if (!src || src->s()<=0 || src->t()<=0) continue;
+            for (int y=pad; y<tile-pad; ++y)
+                for (int x=pad; x<tile-pad; ++x)
                 {
-                    for (int y=0; y<side; ++y)
-                        std::memcpy(image->data(0,y), src->data(0,y), static_cast<std::size_t>(side)*4);
+                    const auto color=src->getColor(static_cast<unsigned>((x-pad)*src->s()/(tile-2*pad)),
+                        static_cast<unsigned>((y-pad)*src->t()/(tile-2*pad)));
+                    auto* dst=image->data(static_cast<int>(style%cols)*tile+x,static_cast<int>(style/cols)*tile+y);
+                    for (int k=0;k<4;++k) dst[k]=static_cast<unsigned char>(std::clamp(color[k],0.f,1.f)*255.f+.5f);
                 }
-                else for (int y=0; y<side; ++y)
-                    for (int x=0; x<side; ++x)
-                    {
-                        const auto color = src->getColor(static_cast<unsigned>(x*src->s()/side),
-                            static_cast<unsigned>(y*src->t()/side));
-                        auto* dst = image->data(x,y);
-                        for (int channel=0; channel<4; ++channel)
-                            dst[channel] = static_cast<unsigned char>(std::clamp(color[channel],0.f,1.f)*255.f+.5f);
-                    }
-            }
-            prepared->setImage(style, image);
         }
-        array = prepared;
-        Log(Debug::Info) << "[MeleeBlood] Prepared 70 texture layers at " << side << "x" << side
+        atlas=new osg::Texture2D(image);
+        atlas->setResizeNonPowerOfTwoHint(false);
+        atlas->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
+        atlas->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
+        atlas->setFilter(osg::Texture::MIN_FILTER,osg::Texture::LINEAR);
+        atlas->setFilter(osg::Texture::MAG_FILTER,osg::Texture::LINEAR);
+        Log(Debug::Info) << "[MeleeBlood] Prepared 2D atlas " << cols*tile << "x" << rows*tile
             << " in " << std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count() << " s";
-        return array.get();
+        return atlas.get();
     }
 
     namespace
@@ -2076,6 +2058,7 @@ namespace MWRender
                 state->addUniform(new osg::Uniform("meleeBloodCount", static_cast<int>(wounds.size())), flags);
                 state->setTextureAttributeAndModes(firstUnit, atlas, flags);
                 state->addUniform(new osg::Uniform("meleeBloodTex0", firstUnit), flags);
+                state->addUniform(new osg::Uniform("meleeBloodTileSize", static_cast<float>(atlas->getTextureWidth()/8)), flags);
                 drawable->setStateSet(state);
                 mMeleeBloodMaterials.push_back({drawable, base, state});
                 for (const auto& wound : wounds) newestApplied |= wound.newest;
