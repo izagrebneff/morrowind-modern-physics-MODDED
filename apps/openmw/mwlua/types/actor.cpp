@@ -26,6 +26,7 @@
 #include "apps/openmw/mwworld/worldmodel.hpp"
 #include "apps/openmw/mwworld/datetimemanager.hpp"
 #include "apps/openmw/mwrender/actoranimation.hpp"
+#include "apps/openmw/mwrender/npcanimation.hpp"
 
 #include "../localscripts.hpp"
 #include "../luamanagerimp.hpp"
@@ -163,20 +164,26 @@ namespace MWLua
     {
         bool isPlayer = actor == MWBase::Environment::get().getWorld()->getPlayerPtr();
         MWWorld::InventoryStore& store = actor.getClass().getInventoryStore(actor);
-        // Combat Juice strips both slots before its global throw event. Capture both
-        // transforms here, before any inventory callback can rebuild either hand.
+        // Capture hands and helmet before any inventory callback rebuilds the worn model.
         if (!isPlayer && actor.getClass().getCreatureStats(actor).isDead())
         {
             auto world = MWBase::Environment::get().getWorld();
             if (auto* animation = dynamic_cast<MWRender::ActorAnimation*>(world->getAnimation(actor)))
             {
                 for (const int slot : { MWWorld::InventoryStore::Slot_CarriedRight,
-                         MWWorld::InventoryStore::Slot_CarriedLeft })
+                         MWWorld::InventoryStore::Slot_CarriedLeft, MWWorld::InventoryStore::Slot_Helmet })
                 {
                     auto it = store.getSlot(slot);
                     if (it == store.end() || equipment.find(slot) != equipment.end())
                         continue;
-                    const auto matrix = animation->getCarriedItemWorldMatrix(slot == MWWorld::InventoryStore::Slot_CarriedLeft);
+                    std::optional<osg::Matrixf> matrix;
+                    if (slot == MWWorld::InventoryStore::Slot_Helmet)
+                    {
+                        if (const auto* npc = dynamic_cast<const MWRender::NpcAnimation*>(animation))
+                            matrix = npc->getHelmetWorldMatrix();
+                    }
+                    else
+                        matrix = animation->getCarriedItemWorldMatrix(slot == MWWorld::InventoryStore::Slot_CarriedLeft);
                     if (!matrix)
                         continue;
                     osg::Vec3f pos, scale;
@@ -194,6 +201,8 @@ namespace MWLua
                     }
                     (*it).getRefData().mCorpseGearPose = MWWorld::RefData::CorpseGearPose{
                         release, world->getTimeManager()->getSimulationTime() };
+                    Log(Debug::Verbose) << "[CorpseGear] captured slot " << slot << " at "
+                        << pos.x() << ", " << pos.y() << ", " << pos.z();
                 }
             }
         }

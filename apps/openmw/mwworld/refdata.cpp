@@ -43,6 +43,7 @@ namespace MWWorld
         mFlags = refData.mFlags;
         mPhysicsPostponed = refData.mPhysicsPostponed;
         mCorpseGearPose.reset();
+        mCorpseGearReleasePending = false;
         mMeleeBloodTexture = refData.mMeleeBloodTexture;
         mMeleeBloodRecords = refData.mMeleeBloodRecords;
 

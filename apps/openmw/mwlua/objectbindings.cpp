@@ -3,6 +3,8 @@
 #include <cmath>
 
 #include <components/esm3/loadfact.hpp>
+#include <components/esm3/loadarmo.hpp>
+#include <components/esm3/loadweap.hpp>
 #include <components/esm3/loadnpc.hpp>
 #include <components/lua/luastate.hpp>
 #include <components/lua/shapes/box.hpp>
@@ -612,17 +614,36 @@ namespace MWLua
                                 else
                                     pose.reset();
 
+                                // Even without a captured worn mesh (e.g. another mod already
+                                // unequipped it), a nearby corpse's armor/weapon is a free fall,
+                                // not a scripted placement on top of a floor or furniture.
+                                const bool nearbyGearRelease = corpseDrop && !placeOnGround && !owner.isEmpty()
+                                    && owner.isInCell() && owner.getCell() == cell
+                                    && (oldPtr.getType() == ESM::Weapon::sRecordId
+                                        || oldPtr.getType() == ESM::Armor::sRecordId)
+                                    && (pose || (owner.getRefData().getPosition().asVec3() - pos).length2() < 300.f * 300.f);
+                                if (nearbyGearRelease && !pose)
+                                    pose = MWWorld::RefData::CorpseGearPose{ toPos(releasePos, releaseRot), now };
+
                                 oldPtr.getCellRef().setCount(count);
-                                MWWorld::Ptr newPtr = oldPtr.getClass().moveToCell(oldPtr, *cell);
+                                MWWorld::Ptr newPtr = nearbyGearRelease
+                                    ? oldPtr.getClass().moveToCell(oldPtr, *cell, toPos(releasePos, releaseRot))
+                                    : oldPtr.getClass().moveToCell(oldPtr, *cell);
                                 oldPtr.getCellRef().setCount(0);
                                 newPtr.getRefData().disable();
+                                newPtr.getRefData().mCorpseGearReleasePending = nearbyGearRelease;
                                 const MWWorld::Ptr placed
                                     = teleportNotPlayer(newPtr, cell, releasePos, releaseRot, placeOnGround);
                                 delayedRemovalFn(oldPtr);
                                 if (corpseDrop)
                                 {
                                     placed.getRefData().mCorpseGearPose = pose;
+                                    placed.getRefData().mCorpseGearReleasePending = nearbyGearRelease;
                                     world->wakeLuaCorpseDrop(placed);
+                                    placed.getRefData().mCorpseGearReleasePending = false;
+                                    if (nearbyGearRelease)
+                                        Log(Debug::Verbose) << "[CorpseGear] placed " << placed.getCellRef().getRefId()
+                                            << " at " << releasePos.x() << ", " << releasePos.y() << ", " << releasePos.z();
                                 }
                             },
                             "TeleportFromContainerAction");

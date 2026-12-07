@@ -786,6 +786,31 @@ namespace MWRender
         return ret;
     }
 
+    std::optional<osg::Matrixf> NpcAnimation::getHelmetWorldMatrix() const
+    {
+        const auto* part = getPart(ESM::PRT_Head);
+        if (mPartslots[ESM::PRT_Head] == MWWorld::InventoryStore::Slot_Helmet && part && part->getNode())
+        {
+            const auto paths = part->getNode()->getParentalNodePaths();
+            for (const auto& path : paths)
+            {
+                if (std::find(path.begin(), path.end(), mObjectRoot.get()) == path.end())
+                    continue;
+                // Rigid helmets: retain the worn model's attachment transform.
+                // Skinned helmets are attached at the skeleton root; use the live head bone instead.
+                if (std::any_of(path.begin(), path.end(), [](const auto* node) {
+                        return Misc::StringUtils::ciEqual(node->getName(), "Bip01 Head")
+                            || Misc::StringUtils::ciEqual(node->getName(), "Head");
+                    }))
+                    return osg::computeLocalToWorld(path);
+            }
+        }
+        auto matrix = getBoneWorldMatrix("Bip01 Head");
+        if (!matrix)
+            matrix = getBoneWorldMatrix("Head");
+        return matrix;
+    }
+
     void NpcAnimation::removeIndividualPart(ESM::PartReferenceType type)
     {
         if (type != ESM::PRT_Weapon && type != ESM::PRT_Shield && type != ESM::PRT_Hair

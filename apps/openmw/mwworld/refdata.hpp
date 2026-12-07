@@ -69,6 +69,8 @@ namespace MWWorld
             double mSimulationTime;
         };
         std::optional<CorpseGearPose> mCorpseGearPose;
+        // Only set during the synchronous inventory-to-world placement transaction.
+        bool mCorpseGearReleasePending = false;
         // Transient cosmetic preference supplied by Diverse Blood on activation.
         std::string mMeleeBloodTexture;
         std::vector<std::string> mMeleeBloodRecords;

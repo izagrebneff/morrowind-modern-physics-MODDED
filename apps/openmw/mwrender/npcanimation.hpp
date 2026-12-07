@@ -166,6 +166,7 @@ namespace MWRender
         /// Get the inventory slot that the given node path leads into, or -1 if not found.
         int getSlot(const osg::NodePath& path) const;
 
+        std::optional<osg::Matrixf> getHelmetWorldMatrix() const;
         const PartHolder* getPart(ESM::PartReferenceType type) const { return mObjectParts[type].get(); }
         const PartHolder* getCarriedItemPart(bool left) const override
         {

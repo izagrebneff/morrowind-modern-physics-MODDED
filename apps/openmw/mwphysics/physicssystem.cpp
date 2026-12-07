@@ -1231,6 +1231,35 @@ namespace MWPhysics
 
     void PhysicsSystem::placeOnSurface(Object& object)
     {
+        if (object.getPtr().getRefData().mCorpseGearReleasePending)
+        {
+            // Held gear is released in mid-air. The generic inside-static ray
+            // heuristic can mistake an overhead floor for the surface it is in.
+            // Resolve actual local contacts only, with a small total travel budget.
+            btCollisionObject probe;
+            probe.setCollisionShape(object.getDynamicShape());
+            const btTransform center = object.getCenterOfMassTransform();
+            btVector3 offset(0, 0, 0);
+            btScalar remaining = 12.f;
+            for (int i = 0; i < 4 && remaining > 0.01f; ++i)
+            {
+                probe.setWorldTransform(btTransform(center.getRotation(), center.getOrigin() + offset));
+                DepenetrationCallback contact(&probe);
+                mTaskScheduler->contactTest(&probe, contact);
+                const btScalar distance = contact.mPush.length();
+                if (!std::isfinite(distance) || distance <= 0.01f)
+                    break;
+                const btScalar step = btMin(distance, remaining);
+                offset += contact.mPush * (step / distance);
+                remaining -= step;
+            }
+            if (!offset.isZero())
+                object.moveBy(Misc::Convert::toOsg(offset));
+            Log(Debug::Verbose) << "[CorpseGear] local correction " << object.getPtr().getCellRef().getRefId()
+                << ": (" << offset.x() << ", " << offset.y() << ", " << offset.z() << ")";
+            return;
+        }
+
         // Objects placed or moved by the game (PlaceAtPC, snapping to ground) are positioned by their origin,
         // which for most meshes is the center, or may even be inside other geometry (e.g. a stair step). The
         // simulation would push such objects out through the wrong side. Lift the shape onto the surface instead.
@@ -1412,7 +1441,8 @@ namespace MWPhysics
             if (mMovingDynamicObjects && foundObject->second->isDynamic())
                 return;
             foundObject->second->updatePosition();
-            if (foundObject->second->isDynamic())
+            // A corpse release is corrected once, after its final rotation and enable.
+            if (foundObject->second->isDynamic() && !ptr.getRefData().mCorpseGearReleasePending)
                 placeOnSurface(*foundObject->second);
             mTaskScheduler->updateSingleAabb(foundObject->second);
         }
