@@ -844,7 +844,7 @@ namespace MWRender
     }
 
     std::shared_ptr<Animation::AnimSource> Animation::addSingleAnimSource(
-        VFS::Path::NormalizedView kfname, const std::string& baseModel)
+        VFS::Path::NormalizedView kfname, const std::string& baseModel, bool lowerBodyOnly)
     {
         if (!mResourceSystem->getVFS()->exists(kfname))
             return nullptr;
@@ -873,6 +873,8 @@ namespace MWRender
             osg::Node* node = found->second;
 
             size_t blendMask = detectBlendMask(node, it->second->getName());
+            if (lowerBodyOnly && (blendMask != 0 || !isBodyTrack(bonename)))
+                continue;
 
             // clone the controller, because each Animation needs its own ControllerSource
             osg::ref_ptr<SceneUtil::KeyframeController> cloned
@@ -882,6 +884,8 @@ namespace MWRender
             animsrc->mControllerMap[blendMask].insert(std::make_pair(bonename, cloned));
         }
 
+        if (lowerBodyOnly && animsrc->mControllerMap[0].empty())
+            return nullptr;
         mAnimSources.push_back(animsrc);
 
         mSupportedDirections.clear();
@@ -892,7 +896,7 @@ namespace MWRender
         mObjectRoot->accept(assignVisitor);
 
         // Determine the movement accumulation bone if necessary
-        if (!mAccumRoot)
+        if (!mAccumRoot && !lowerBodyOnly)
         {
             // Priority matters! bip01 is preferred.
             static const std::initializer_list<std::string_view> accumRootNames = { "bip01", "root bone" };

@@ -646,6 +646,24 @@ namespace MWRender
         if (isCustomModel)
             addAnimSource(smodel, smodel);
 
+        // Player-only visual kick groups. Never install root or arm tracks from these clips.
+        if (!isBeast && !isWerewolf && mPtr == MWBase::Environment::get().getWorld()->getPlayerPtr()
+            && (!is1stPerson || mFirstPersonBody))
+        {
+            for (const auto* clip : { "brutal_kick1h", "brutal_kick1h_low" })
+            {
+                try
+                {
+                    const VFS::Path::Normalized path(std::string("animations/brutal_body_kick/") + clip + ".kf");
+                    addSingleAnimSource(path, smodel, true);
+                }
+                catch (const std::exception& e)
+                {
+                    Log(Debug::Warning) << "[FirstPersonBody] kick clip " << clip << ": " << e.what();
+                }
+            }
+        }
+
         const bool customArgonianSwim = !is1stPerson && !isWerewolf && isBeast && mNpc->mRace.contains("argonian");
         if (customArgonianSwim)
             addAnimSource(Settings::models().mXargonianswimkna.get().value(), smodel);
