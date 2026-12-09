@@ -10,6 +10,11 @@ namespace Settings
     {
         using WithIndex::WithIndex;
 
+        SettingValue<bool> mFirstPersonBody{ mIndex, "Modern Physics", "first person body" };
+        SettingValue<bool> mFirstPersonBodyMotion{ mIndex, "Modern Physics", "first person body motion" };
+        SettingValue<bool> mFirstPersonKick{ mIndex, "Modern Physics", "first person kick" };
+        SettingValue<bool> mFirstPersonSplitProjection{ mIndex, "Modern Physics", "first person split projection" };
+
         SettingValue<bool> mBloodDecals{ mIndex, "Modern Physics", "blood decals" };
         SettingValue<bool> mBloodNpcs{ mIndex, "Modern Physics", "blood npcs" };
         SettingValue<bool> mBloodCreatures{ mIndex, "Modern Physics", "blood creatures" };

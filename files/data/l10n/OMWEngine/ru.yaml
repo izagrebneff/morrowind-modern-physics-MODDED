@@ -280,3 +280,9 @@ BloodBrightnessValue: "Яркость крови: {value}%"
 BloodTextureQuality: "Разрешение текстур"
 BloodTextureQualityValue: "Разрешение: {value, plural, =0 {256} =1 {512} =2 {1024} other {2048}} пикс."
 BloodQualityRestart: "Для изменения разрешения перезапустите игру. Для обновления старых следов загрузите сохранение."
+
+FPBodyTab: 'Тело от первого лица'
+FPBodyEnable: 'Отображение ног и тела (перезапуск)'
+FPBodyMotion: 'Анимации Dark Messiah (перезапуск)'
+FPBodyKick: 'Поддержка пинков (перезапуск)'
+FPBodyProjection: 'Раздельная перспектива тела (эксперимент, перезапуск)'

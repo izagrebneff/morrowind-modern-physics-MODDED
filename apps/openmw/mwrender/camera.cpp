@@ -1,3 +1,4 @@
+#include <components/settings/values.hpp>
 #include "camera.hpp"
 
 #include <osg/Camera>
@@ -154,7 +155,7 @@ namespace MWRender
         res.x() += horizontalOffset.x();
         res.y() += horizontalOffset.y();
         res.z() += mFirstPersonOffset.z();
-        if (mAnimation && mAnimation->hasFirstPersonBody())
+        if (mAnimation && mAnimation->hasFirstPersonBody() && Settings::modernPhysics().mFirstPersonSplitProjection)
         {
             // Small yaw-relative eye clearance, independent of pitch. Do not
             // rotate the whole body with the camera or change physics position.

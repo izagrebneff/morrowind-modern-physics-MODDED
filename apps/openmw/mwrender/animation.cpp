@@ -2627,7 +2627,7 @@ namespace MWRender
                 if (blendMask == 0)
                 {
                     const auto* npc = dynamic_cast<const NpcAnimation*>(this);
-                    if (npc && npc->hasFirstPersonBody())
+                    if (npc && npc->hasFirstPersonBody() && Settings::modernPhysics().mFirstPersonBodyMotion)
                     {
                         const std::string clip = firstPersonBodyClip(active->second.mGroupname);
                         if (!clip.empty())
@@ -3084,7 +3084,8 @@ namespace MWRender
             if (mTransparencyUpdater)
                 mObjectRoot->removeCullCallback(mTransparencyUpdater);
             previousStateset = mObjectRoot->getStateSet();
-            mObjectRoot->getParent(0)->removeChild(mObjectRoot);
+            if (mObjectRoot->getNumParents() > 0)
+                mObjectRoot->getParent(0)->removeChild(mObjectRoot);
         }
         mObjectRoot = nullptr;
         mMeleeBloodRestored = false;

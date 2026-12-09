@@ -5,6 +5,49 @@
         <Widget type="TabControl" skin="TabControl" position="8 8 368 405" align="Stretch" name="SettingsTab">
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
+                <Property key="Caption" value=" #{OMWEngine:FPBodyTab} "/>
+                <Widget type="HBox" position="4 4 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="first person body"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:FPBodyEnable}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 34 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="first person body motion"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:FPBodyMotion}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 64 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="first person kick"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:FPBodyKick}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="HBox" position="4 94 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="first person split projection"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:FPBodyProjection}"/>
+                    </Widget>
+                </Widget>
+            </Widget>
+            <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:BloodDecalsTab} "/>
                 <Widget type="HBox" position="4 4 340 28">
                     <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">

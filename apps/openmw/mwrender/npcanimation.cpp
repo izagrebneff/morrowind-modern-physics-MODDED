@@ -501,7 +501,7 @@ namespace MWRender
                 || isPlaying("brutal_impale_twohand");
             auto* stateset = mObjectRoot->getOrCreateStateSet();
             const char* binName = paired ? "BrutalWorldDepth" : "DepthClear";
-            if (mFirstPersonBody)
+            if (mFirstPersonBody && Settings::modernPhysics().mFirstPersonSplitProjection)
             {
                 // Body shares the scene projection and depth; only the held-view parts
                 // enter the existing first-person render pass.
@@ -617,21 +617,29 @@ namespace MWRender
 
         // Opt in via a separate asset, never replace the installed vanilla first-person skeleton.
         const VFS::Path::Normalized bodySkeleton("meshes/brutal_fp/xbase_anim.1st.nif");
-        mFirstPersonBody = is1stPerson && !isBeast && !isWerewolf
+        mFirstPersonBody = Settings::modernPhysics().mFirstPersonBody && is1stPerson && !isBeast && !isWerewolf
             && mPtr == MWBase::Environment::get().getWorld()->getPlayerPtr()
             && mResourceSystem->getVFS()->exists(bodySkeleton);
         if (mFirstPersonBody)
-            smodel = Misc::ResourceHelpers::correctActorModelPath(bodySkeleton, mResourceSystem->getVFS());
-
-        setObjectRoot(smodel, true, true, false);
-        if (mFirstPersonBody && (!getNode("Left Foot") || !getNode("Right Foot") || !getNode("Groin")
-                || !getNode("Camera") || !getNode("Weapon Bone")))
         {
-            Log(Debug::Warning) << "[FirstPersonBody] incompatible skeleton, using stock first person";
-            mFirstPersonBody = false;
-            smodel = defaultSkeleton;
-            setObjectRoot(smodel, true, true, false);
+            try
+            {
+                smodel = Misc::ResourceHelpers::correctActorModelPath(bodySkeleton, mResourceSystem->getVFS());
+                setObjectRoot(smodel, true, true, false);
+                if (!getNode("Left Foot") || !getNode("Right Foot") || !getNode("Groin")
+                    || !getNode("Camera") || !getNode("Weapon Bone"))
+                    throw std::runtime_error("missing attachment nodes");
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Warning) << "[FirstPersonBody] skeleton fallback: " << e.what();
+                mFirstPersonBody = false;
+                smodel = defaultSkeleton;
+                setObjectRoot(smodel, true, true, false);
+            }
         }
+        else
+            setObjectRoot(smodel, true, true, false);
         if (mFirstPersonBody)
             Log(Debug::Info) << "[FirstPersonBody] Stage 1 lower body enabled";
 
@@ -647,8 +655,8 @@ namespace MWRender
             addAnimSource(smodel, smodel);
 
         // Player-only visual kick groups. Never install root or arm tracks from these clips.
-        if (!isBeast && !isWerewolf && mPtr == MWBase::Environment::get().getWorld()->getPlayerPtr()
-            && (!is1stPerson || mFirstPersonBody))
+        if (Settings::modernPhysics().mFirstPersonKick && !isBeast && !isWerewolf
+            && mPtr == MWBase::Environment::get().getWorld()->getPlayerPtr() && (!is1stPerson || mFirstPersonBody))
         {
             for (const auto* clip : { "brutal_kick1h", "brutal_kick1h_low" })
             {
@@ -671,7 +679,7 @@ namespace MWRender
         if (is1stPerson)
         {
             mObjectRoot->setNodeMask(Mask_FirstPerson);
-            if (!mFirstPersonBody)
+            if (!mFirstPersonBody || !Settings::modernPhysics().mFirstPersonSplitProjection)
                 mObjectRoot->addCullCallback(new OverrideFieldOfViewCallback(
                     mFirstPersonFieldOfView, MWBase::Environment::get().getWorld()->getRenderingManager()));
         }
@@ -989,7 +997,7 @@ namespace MWRender
         }
 
         osg::Node* node = mObjectParts[type]->getNode();
-        if (mFirstPersonBody && !isFirstPersonLowerBody(type))
+        if (mFirstPersonBody && Settings::modernPhysics().mFirstPersonSplitProjection && !isFirstPersonLowerBody(type))
         {
             node->getOrCreateStateSet()->setRenderBinDetails(RenderBin_FirstPerson, "DepthClear",
                 osg::StateSet::OVERRIDE_RENDERBIN_DETAILS);

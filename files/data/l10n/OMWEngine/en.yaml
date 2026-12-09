@@ -281,3 +281,9 @@ BloodBrightnessValue: "Blood brightness: {value}%"
 BloodTextureQuality: "Texture resolution"
 BloodTextureQualityValue: "Resolution: {value, plural, =0 {256} =1 {512} =2 {1024} other {2048}} px"
 BloodQualityRestart: "Restart the game to apply texture resolution. Reload a save to refresh existing stains."
+
+FPBodyTab: 'First Person Body'
+FPBodyEnable: 'Show lower body (restart required)'
+FPBodyMotion: 'Dark Messiah locomotion (restart required)'
+FPBodyKick: 'Kick animation support (restart required)'
+FPBodyProjection: 'Experimental separate body projection (restart required)'
