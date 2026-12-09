@@ -128,14 +128,12 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsLimitValue"/>
                     </Widget>
                 </Widget>
-            </Widget>
-            <Widget type="TabItem">
-                <Property key="Caption" value=" #{OMWEngine:BloodQualityTab} "/>
-                <Widget type="Widget" position="4 4 352 45" align="Left Top HStretch">
-                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodBrightnessText">
+
+                <Widget type="Widget" position="380 4 240 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 240 18" align="Left Top" name="BloodBrightnessText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightness}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 240 14" align="Left Top HStretch">
                         <Property key="Range" value="91"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -149,11 +147,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 53 352 45" align="Left Top HStretch">
-                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodTextureQualityText">
+                <Widget type="Widget" position="380 53 240 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 240 18" align="Left Top" name="BloodTextureQualityText">
                         <Property key="Caption" value="#{OMWEngine:BloodTextureQuality}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 240 14" align="Left Top HStretch">
                         <Property key="Range" value="4"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -167,8 +165,32 @@
                         <UserString key="SettingLabelCaption" value="BloodTextureQualityValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="TextBox" skin="NormalText" position="4 105 352 42" align="Left Top HStretch">
+                <Widget type="TextBox" skin="NormalText" position="380 105 240 42" align="Left Top HStretch">
                     <Property key="Caption" value="#{OMWEngine:BloodQualityRestart}"/>
+                </Widget>
+
+            </Widget>
+            <Widget type="TabItem">
+                <Property key="Caption" value=" #{OMWEngine:DirectionalCombatTab} "/>
+                <Widget type="HBox" position="4 4 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional combat"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DirectionalCombatEnabled}"/></Widget>
+                </Widget>
+                <Widget type="HBox" position="4 34 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional lock camera"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DirectionalCombatLock}"/></Widget>
+                </Widget>
+                <Widget type="HBox" position="4 64 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional invert y"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DirectionalCombatInvert}"/></Widget>
+                </Widget>
+                <Widget type="Widget" position="4 100 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" name="DirectionalCombatThresholdText"><Property key="Caption" value="#{OMWEngine:DirectionalCombatThreshold}"/></Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch"><Property key="Range" value="100"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional threshold"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="1"/><UserString key="SettingMax" value="100"/><UserString key="SettingLabelWidget" value="DirectionalCombatThresholdText"/><UserString key="SettingLabelCaption" value="DirectionalCombatThresholdValue"/></Widget>
+                </Widget>
+                <Widget type="Widget" position="4 149 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" name="DirectionalCombatTimeoutText"><Property key="Caption" value="#{OMWEngine:DirectionalCombatTimeout}"/></Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch"><Property key="Range" value="951"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional timeout"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="50"/><UserString key="SettingMax" value="1000"/><UserString key="SettingLabelWidget" value="DirectionalCombatTimeoutText"/><UserString key="SettingLabelCaption" value="DirectionalCombatTimeoutValue"/></Widget>
                 </Widget>
             </Widget>
             <Widget type="TabItem">

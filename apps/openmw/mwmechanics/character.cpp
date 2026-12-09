@@ -1737,7 +1737,14 @@ namespace MWMechanics
                             mAttackType = "shoot";
                         else if (mPtr == getPlayer())
                         {
-                            if (Settings::game().mBestAttack)
+                            const auto& player = world->getPlayer();
+                            const int gesture = Settings::modernPhysics().mDirectionalCombat ? player.directionalAttack() : 0;
+                            const auto desired = getDesiredAttackType();
+                            if (gesture && weapclass == ESM::WeaponType::Melee)
+                                mAttackType = gesture == 3 ? "thrust" : gesture == 4 ? "chop" : "slash";
+                            else if (desired == "chop" || desired == "slash" || desired == "thrust")
+                                mAttackType = desired;
+                            else if (Settings::game().mBestAttack)
                             {
                                 if (!mWeapon.isEmpty() && mWeapon.getType() == ESM::Weapon::sRecordId)
                                 {

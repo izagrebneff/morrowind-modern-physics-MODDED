@@ -10,6 +10,12 @@ namespace Settings
     {
         using WithIndex::WithIndex;
 
+        SettingValue<bool> mDirectionalCombat{ mIndex, "Modern Physics", "directional combat" };
+        SettingValue<bool> mDirectionalLock{ mIndex, "Modern Physics", "directional lock camera" };
+        SettingValue<bool> mDirectionalInvert{ mIndex, "Modern Physics", "directional invert y" };
+        SettingValue<int> mDirectionalThreshold{ mIndex, "Modern Physics", "directional threshold" };
+        SettingValue<int> mDirectionalTimeout{ mIndex, "Modern Physics", "directional timeout" };
+
         SettingValue<bool> mBloodDecals{ mIndex, "Modern Physics", "blood decals" };
         SettingValue<bool> mBloodNpcs{ mIndex, "Modern Physics", "blood npcs" };
         SettingValue<bool> mBloodCreatures{ mIndex, "Modern Physics", "blood creatures" };

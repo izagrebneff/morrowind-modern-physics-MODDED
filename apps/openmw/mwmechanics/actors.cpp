@@ -389,6 +389,12 @@ namespace MWMechanics
                     = isPlayer && MWBase::Environment::get().getWorld()->isPlayerAttackSuppressed();
                 stats.setAttackingOrSpell(controls.mUse != AttackType::NoAttack && !attackSuppressed);
                 stats.setAttackType(attackTypeName(controls.mUse));
+                if (isPlayer && Settings::modernPhysics().mDirectionalCombat)
+                {
+                    const auto& player = MWBase::Environment::get().getWorld()->getPlayer();
+                    if (player.directionalHeld() && player.directionalAttack() == 0)
+                        stats.setAttackingOrSpell(false);
+                }
 
                 controls.mChanged = false;
             }

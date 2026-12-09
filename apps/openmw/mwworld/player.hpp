@@ -55,6 +55,11 @@ namespace MWWorld
 
         bool mJumping;
 
+        // Transient mouse gesture, never serialized.
+        int mDirectionalAttack = 0;
+        bool mDirectionalHeld = false;
+        float mDirectionalX = 0.f, mDirectionalY = 0.f, mDirectionalTime = 0.f;
+
     public:
         Player(const ESM::NPC* player);
 
@@ -87,6 +92,25 @@ namespace MWWorld
 
         /// Activate the object under the crosshair, if any
         void activate();
+
+        void beginDirectionalAttack() { mDirectionalHeld = true; mDirectionalAttack = 0; mDirectionalX = mDirectionalY = mDirectionalTime = 0.f; }
+        void endDirectionalAttack() { mDirectionalHeld = false; mDirectionalAttack = 0; }
+        bool directionalHeld() const { return mDirectionalHeld; }
+        int directionalAttack() const { return mDirectionalAttack; }
+        void directionalMotion(float x, float y, int threshold, bool invert)
+        {
+            if (!mDirectionalHeld || mDirectionalAttack) return;
+            mDirectionalX += x; mDirectionalY += invert ? -y : y;
+            const float ax = mDirectionalX < 0 ? -mDirectionalX : mDirectionalX;
+            const float ay = mDirectionalY < 0 ? -mDirectionalY : mDirectionalY;
+            if (ax >= threshold || ay >= threshold)
+                mDirectionalAttack = ax > ay ? (mDirectionalX < 0 ? 1 : 2) : (mDirectionalY < 0 ? 3 : 4);
+        }
+        void tickDirectionalAttack(float dt, float timeout)
+        {
+            if (mDirectionalHeld && !mDirectionalAttack && (mDirectionalTime += dt) >= timeout)
+                mDirectionalAttack = 4;
+        }
 
         void yaw(float yaw);
         void pitch(float pitch);

@@ -18,12 +18,38 @@
 #include "../mwgui/settingswindow.hpp"
 
 #include "../mwworld/player.hpp"
+#include "../mwworld/class.hpp"
+#include "../mwworld/inventorystore.hpp"
+#include "../mwmechanics/weapontype.hpp"
+#include "../mwmechanics/creaturestats.hpp"
+#include <components/esm/records.hpp>
 
 #include "actions.hpp"
 #include "bindingsmanager.hpp"
 
 namespace MWInput
 {
+    namespace
+    {
+        bool canGesture()
+        {
+            auto& env = MWBase::Environment::get();
+            if (!Settings::modernPhysics().mDirectionalCombat || env.getWindowManager()->isGuiMode()
+                || env.getInputManager()->controlsDisabled() || !env.getInputManager()->getControlSwitch("playerfighting")
+                || env.getWorld()->isGrabbingObject())
+                return false;
+            auto& player = env.getWorld()->getPlayer();
+            if (player.getDrawState() != MWMechanics::DrawState::Weapon)
+                return false;
+            auto ptr = player.getPlayer();
+            if (ptr.getClass().getCreatureStats(ptr).isDead())
+                return false;
+            ESM::RefId type = ESM::WeaponType::HandToHand;
+            MWMechanics::getActiveWeapon(ptr, &type);
+            return MWMechanics::getWeaponType(type)->mWeaponClass == ESM::WeaponType::Melee
+                && type != ESM::WeaponType::PickProbe;
+        }
+    }
     MouseManager::MouseManager(
         BindingsManager* bindingsManager, SDLUtil::InputWrapper* inputWrapper, SDL_Window* window)
         : mBindingsManager(bindingsManager)
@@ -91,6 +117,18 @@ namespace MWInput
             mLastWarpY = -1;
         }
 
+        if (mMouseLookEnabled && !input->controlsDisabled() && canGesture())
+        {
+            auto& player = MWBase::Environment::get().getWorld()->getPlayer();
+            if (player.directionalHeld())
+            {
+                player.directionalMotion(arg.xrel, arg.yrel, Settings::modernPhysics().mDirectionalThreshold,
+                    Settings::modernPhysics().mDirectionalInvert);
+                if (Settings::modernPhysics().mDirectionalLock)
+                    return;
+            }
+        }
+
         if (mMouseLookEnabled && !input->controlsDisabled())
         {
             MWBase::World* world = MWBase::Environment::get().getWorld();
@@ -126,6 +164,8 @@ namespace MWInput
 
     void MouseManager::mouseReleased(const SDL_MouseButtonEvent& arg, Uint8 id)
     {
+        if (id == SDL_BUTTON_LEFT)
+            MWBase::Environment::get().getWorld()->getPlayer().endDirectionalAttack();
         MWBase::Environment::get().getInputManager()->setJoystickLastUsed(false);
 
         if (mBindingsManager->isDetectingBindingState())
@@ -179,6 +219,8 @@ namespace MWInput
         MWBase::InputManager* input = MWBase::Environment::get().getInputManager();
         input->setJoystickLastUsed(false);
         bool guiMode = false;
+        if (id == SDL_BUTTON_LEFT && mMouseLookEnabled && !mGuiCursorEnabled && !mBindingsManager->isDetectingBindingState() && canGesture())
+            MWBase::Environment::get().getWorld()->getPlayer().beginDirectionalAttack();
 
         if (id == SDL_BUTTON_LEFT || id == SDL_BUTTON_RIGHT) // MyGUI only uses these mouse events
         {
@@ -239,6 +281,14 @@ namespace MWInput
     void MouseManager::update(float dt)
     {
         SDL_GetRelativeMouseState(&mMouseMoveX, &mMouseMoveY);
+        auto& player = MWBase::Environment::get().getWorld()->getPlayer();
+        if (player.directionalHeld())
+        {
+            if (!canGesture() || !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK))
+                player.endDirectionalAttack();
+            else
+                player.tickDirectionalAttack(dt, Settings::modernPhysics().mDirectionalTimeout / 1000.f);
+        }
 
         if (!mMouseLookEnabled)
             return;
