@@ -154,6 +154,14 @@ namespace MWRender
         res.x() += horizontalOffset.x();
         res.y() += horizontalOffset.y();
         res.z() += mFirstPersonOffset.z();
+        if (mAnimation && mAnimation->hasFirstPersonBody())
+        {
+            // Small yaw-relative eye clearance, independent of pitch. Do not
+            // rotate the whole body with the camera or change physics position.
+            const osg::Vec2f clearance = Misc::rotateVec2f(osg::Vec2f(0.f, 3.f), mYaw);
+            res.x() += clearance.x();
+            res.y() += clearance.y();
+        }
         return res;
     }
 

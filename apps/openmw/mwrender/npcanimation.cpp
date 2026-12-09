@@ -501,6 +501,22 @@ namespace MWRender
                 || isPlaying("brutal_impale_twohand");
             auto* stateset = mObjectRoot->getOrCreateStateSet();
             const char* binName = paired ? "BrutalWorldDepth" : "DepthClear";
+            if (mFirstPersonBody)
+            {
+                // Body shares the scene projection and depth; only the held-view parts
+                // enter the existing first-person render pass.
+                stateset->setRenderBinToInherit();
+                for (int i = 0; i < ESM::PRT_Count; ++i)
+                {
+                    if (!mObjectParts[i] || isFirstPersonLowerBody(static_cast<ESM::PartReferenceType>(i)))
+                        continue;
+                    auto* partState = mObjectParts[i]->getNode()->getOrCreateStateSet();
+                    if (partState->getBinName() != binName || partState->getBinNumber() != RenderBin_FirstPerson)
+                        partState->setRenderBinDetails(RenderBin_FirstPerson, binName,
+                            osg::StateSet::OVERRIDE_RENDERBIN_DETAILS);
+                }
+                return;
+            }
             if (stateset->getBinName() != binName || stateset->getBinNumber() != RenderBin_FirstPerson)
                 stateset->setRenderBinDetails(
                     RenderBin_FirstPerson, binName, osg::StateSet::OVERRIDE_RENDERBIN_DETAILS);
@@ -637,8 +653,9 @@ namespace MWRender
         if (is1stPerson)
         {
             mObjectRoot->setNodeMask(Mask_FirstPerson);
-            mObjectRoot->addCullCallback(new OverrideFieldOfViewCallback(
-                mFirstPersonFieldOfView, MWBase::Environment::get().getWorld()->getRenderingManager()));
+            if (!mFirstPersonBody)
+                mObjectRoot->addCullCallback(new OverrideFieldOfViewCallback(
+                    mFirstPersonFieldOfView, MWBase::Environment::get().getWorld()->getRenderingManager()));
         }
 
         mWeaponAnimationTime->updateStartTime();
@@ -954,6 +971,13 @@ namespace MWRender
         }
 
         osg::Node* node = mObjectParts[type]->getNode();
+        if (mFirstPersonBody && !isFirstPersonLowerBody(type))
+        {
+            node->getOrCreateStateSet()->setRenderBinDetails(RenderBin_FirstPerson, "DepthClear",
+                osg::StateSet::OVERRIDE_RENDERBIN_DETAILS);
+            node->addCullCallback(new OverrideFieldOfViewCallback(
+                mFirstPersonFieldOfView, MWBase::Environment::get().getWorld()->getRenderingManager()));
+        }
         if (node->getNumChildrenRequiringUpdateTraversal() > 0)
         {
             std::shared_ptr<SceneUtil::ControllerSource> src;
