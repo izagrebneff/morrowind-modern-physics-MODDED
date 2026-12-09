@@ -58,6 +58,8 @@ namespace MWWorld
         // Transient mouse gesture, never serialized.
         int mDirectionalAttack = 0;
         bool mDirectionalHeld = false;
+        bool mDirectionalCancelRequested = false;
+        bool mDirectionalCancelled = false;
         float mDirectionalX = 0.f, mDirectionalY = 0.f, mDirectionalTime = 0.f;
 
     public:
@@ -93,8 +95,23 @@ namespace MWWorld
         /// Activate the object under the crosshair, if any
         void activate();
 
-        void beginDirectionalAttack() { mDirectionalHeld = true; mDirectionalAttack = 0; mDirectionalX = mDirectionalY = mDirectionalTime = 0.f; }
-        void endDirectionalAttack() { mDirectionalHeld = false; mDirectionalAttack = 0; }
+        void beginDirectionalAttack() { mDirectionalCancelled = false; mDirectionalCancelRequested = false; mDirectionalHeld = true; mDirectionalAttack = 0; mDirectionalX = mDirectionalY = mDirectionalTime = 0.f; }
+        void endDirectionalAttack() { mDirectionalHeld = false; mDirectionalAttack = 0; mDirectionalCancelled = false; }
+        bool directionalCancelled() const { return mDirectionalCancelled; }
+        bool directionalCancelPending() const { return mDirectionalCancelRequested; }
+        void requestDirectionalCancel()
+        {
+            mDirectionalCancelRequested = true;
+            mDirectionalCancelled = true;
+            mDirectionalHeld = false;
+            mDirectionalAttack = 0;
+        }
+        bool consumeDirectionalCancel()
+        {
+            const bool requested = mDirectionalCancelRequested;
+            mDirectionalCancelRequested = false;
+            return requested;
+        }
         bool directionalHeld() const { return mDirectionalHeld; }
         int directionalAttack() const { return mDirectionalAttack; }
         void directionalMotion(float x, float y, int threshold, bool invert, bool invertHorizontal)

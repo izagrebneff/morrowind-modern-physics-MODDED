@@ -22,6 +22,7 @@
 #include "apps/openmw/mwmechanics/creaturestats.hpp"
 #include "apps/openmw/mwmechanics/drawstate.hpp"
 #include "apps/openmw/mwworld/class.hpp"
+#include "apps/openmw/mwworld/player.hpp"
 #include "apps/openmw/mwworld/inventorystore.hpp"
 #include "apps/openmw/mwworld/worldmodel.hpp"
 #include "apps/openmw/mwworld/datetimemanager.hpp"
@@ -383,6 +384,26 @@ namespace MWLua
             else if (mechanics->isAttackingOrSpell(self.ptr()))
                 return; // can't be interrupted; ignore setStance
             stats.setDrawState(newDrawState);
+        };
+
+        // Player-local request. The controller consumes it before the release/hit transition.
+        actor["cancelDirectionalAttack"] = [](const SelfObject& self) {
+            if (self.ptr() != MWMechanics::getPlayer())
+                return false;
+            auto& env = MWBase::Environment::get();
+            auto& player = env.getWorld()->getPlayer();
+            if (!Settings::modernPhysics().mDirectionalCombat || !player.directionalHeld()
+                || player.getDrawState() != MWMechanics::DrawState::Weapon)
+                return false;
+            auto* mechanics = env.getMechanicsManager();
+            if (mechanics->isAttackingOrSpell(self.ptr()) && !mechanics->isAttackPreparing(self.ptr()))
+                return false;
+            player.requestDirectionalCancel();
+            return true;
+        };
+        actor["directionalAttackCancelPending"] = [](const SelfObject& self) {
+            return self.ptr() == MWMechanics::getPlayer()
+                && MWBase::Environment::get().getWorld()->getPlayer().directionalCancelPending();
         };
 
         actor["getSelectedEnchantedItem"] = [](sol::this_state thisState, const Object& o) -> sol::object {

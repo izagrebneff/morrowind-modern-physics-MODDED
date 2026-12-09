@@ -282,6 +282,8 @@ namespace MWInput
     {
         SDL_GetRelativeMouseState(&mMouseMoveX, &mMouseMoveY);
         auto& player = MWBase::Environment::get().getWorld()->getPlayer();
+        if (player.directionalCancelled() && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK))
+            player.endDirectionalAttack();
         if (player.directionalHeld())
         {
             if (!canGesture() || !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK))

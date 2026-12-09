@@ -397,7 +397,8 @@ namespace MWMechanics
             if (isPlayer && Settings::modernPhysics().mDirectionalCombat)
             {
                 const auto& player = MWBase::Environment::get().getWorld()->getPlayer();
-                if (player.directionalHeld() && player.directionalAttack() == 0)
+                if (player.directionalCancelled() || player.directionalCancelPending()
+                    || (player.directionalHeld() && player.directionalAttack() == 0))
                     stats.setAttackingOrSpell(false);
             }
             // For the player we don't need to copy these values to Lua because mwinput doesn't change them.

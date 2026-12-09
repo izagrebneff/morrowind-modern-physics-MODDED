@@ -1568,6 +1568,25 @@ namespace MWMechanics
         float complete = 0.f;
         bool animPlaying = false;
         ESM::WeaponType::Class weapclass = getWeaponType(mWeaponTypeId)->mWeaponClass;
+        // Consume cancellation before normal button release can enter AttackRelease.
+        if (mPtr == getPlayer() && world->getPlayer().consumeDirectionalCancel())
+        {
+            setAttackingOrSpell(false);
+            if (mUpperBodyState == UpperBodyState::AttackWindUp
+                && weapclass == ESM::WeaponType::Melee)
+            {
+                mReadyToHit = false;
+                mAttackStrength = 0.f;
+                mAttackSuccess = false;
+                mAttackVictim = MWWorld::Ptr();
+                mAttackHandStartRight.reset();
+                mAnimation->disable(mCurrentWeapon);
+                mUpperBodyState = UpperBodyState::WeaponEquipped;
+                if (mIdleState != CharState_IdleSneak && mIdleState != CharState_IdleSwim)
+                    resetCurrentIdleState();
+                forcestateupdate = true;
+            }
+        }
         if (getAttackingOrSpell())
         {
             mResetIdleOnAttackEnd = true;
