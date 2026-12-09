@@ -780,6 +780,9 @@ namespace MWRender
         {
             if (mPartPriorities[part] < 1)
             {
+                if (mFirstPersonBody && (part == ESM::PRT_Neck || part == ESM::PRT_Cuirass
+                        || part == ESM::PRT_LPauldron || part == ESM::PRT_RPauldron))
+                    continue;
                 const bool lower = lowerParts && isFirstPersonLowerBody(static_cast<ESM::PartReferenceType>(part));
                 if (const ESM::BodyPart* bodypart = lower ? (*lowerParts)[part] : parts[part])
                     addOrReplaceIndividualPart(static_cast<ESM::PartReferenceType>(part), -1, 1,

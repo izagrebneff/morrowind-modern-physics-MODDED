@@ -159,6 +159,7 @@ namespace MWRender
 
         void setViewMode(ViewMode viewMode);
 
+        bool hasFirstPersonBody() const { return mFirstPersonBody; }
         void updateParts();
 
         /// Rebuilds the NPC, updating their root model, animation sources, and equipment.

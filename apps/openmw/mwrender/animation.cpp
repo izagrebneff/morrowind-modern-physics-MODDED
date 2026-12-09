@@ -105,6 +105,53 @@
 
 namespace
 {
+    // Match the native animation phase without replacing its text keys or root motion.
+    class FirstPersonBodyTime final : public SceneUtil::ControllerSource
+    {
+        std::shared_ptr<float> mTime;
+        float mStart, mDuration, mBodyStart, mBodyDuration;
+
+    public:
+        FirstPersonBodyTime(std::shared_ptr<float> time, float start, float stop, float bodyStart, float bodyStop)
+            : mTime(std::move(time)), mStart(start), mDuration(stop - start)
+            , mBodyStart(bodyStart), mBodyDuration(bodyStop - bodyStart)
+        {
+        }
+
+        float getValue(osg::NodeVisitor*) override
+        {
+            const float phase = mDuration > 0.f ? std::clamp((*mTime - mStart) / mDuration, 0.f, 1.f) : 0.f;
+            return mBodyStart + phase * mBodyDuration;
+        }
+    };
+
+    bool isBodyTrack(std::string_view name)
+    {
+        static constexpr std::string_view bones[] = { "Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf",
+            "Bip01 L Foot", "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot" };
+        return std::any_of(std::begin(bones), std::end(bones),
+            [name](std::string_view bone) { return Misc::StringUtils::ciEqual(name, bone); });
+    }
+
+    std::string firstPersonBodyClip(std::string_view group)
+    {
+        static constexpr std::string_view groups[] = { "idlesneak", "idleswim", "idle", "jump",
+            "walkforward", "walkback", "walkleft", "walkright", "runforward", "runback", "runleft", "runright",
+            "sneakforward", "sneakback", "sneakleft", "sneakright", "brutal_sprint" };
+        for (auto base : groups)
+        {
+            if (group == base || group == std::string(base) + "1h")
+                return std::string(group);
+            if (group.starts_with(base))
+            {
+                const auto suffix = group.substr(base.size());
+                if (suffix == "2c" || suffix == "2w" || suffix == "hh" || suffix == "spell"
+                    || suffix == "bow" || suffix == "crossbow" || suffix == "throw")
+                    return std::string(base);
+            }
+        }
+        return {};
+    }
     /// Removes all particle systems and related nodes in a subgraph.
     class RemoveParticlesVisitor : public osg::NodeVisitor
     {
@@ -2572,8 +2619,59 @@ namespace MWRender
                 const AnimBlendStateData stateData
                     = { .mGroupname = active->second.mGroupname, .mStartKey = active->second.mStartKey };
 
-                for (AnimSource::ControllerMap::iterator it = animsrc->mControllerMap[blendMask].begin();
-                     it != animsrc->mControllerMap[blendMask].end(); ++it)
+                auto controllers = animsrc->mControllerMap[blendMask];
+                if (blendMask == 0)
+                {
+                    const auto* npc = dynamic_cast<const NpcAnimation*>(this);
+                    if (npc && npc->hasFirstPersonBody())
+                    {
+                        const std::string clip = firstPersonBodyClip(active->second.mGroupname);
+                        if (!clip.empty())
+                        {
+                            try
+                            {
+                                const VFS::Path::Normalized path("animations/brutal_body_layer/" + clip + ".kf");
+                                if (mResourceSystem->getVFS()->exists(path))
+                                {
+                                    const auto holder = mResourceSystem->getKeyframeManager()->get(path);
+                                    AnimState body;
+                                    if (holder && reset(body, holder->mTextKeys, clip, "start", "stop", 0.f, true)
+                                        && body.mStopTime > body.mStartTime)
+                                    {
+                                        auto time = std::make_shared<FirstPersonBodyTime>(active->second.mTime,
+                                            active->second.mStartTime, active->second.mStopTime,
+                                            body.mStartTime, body.mStopTime);
+                                        for (const auto& [name, controller] : holder->mKeyframeControllers)
+                                        {
+                                            if (!isBodyTrack(name) || !controller)
+                                                continue;
+                                            const auto node = getNodeMap().find(name);
+                                            if (node == getNodeMap().end() || node->second == mAccumRoot)
+                                                continue;
+                                            osg::ref_ptr<SceneUtil::KeyframeController> clone
+                                                = osg::clone(controller.get(), osg::CopyOp::SHALLOW_COPY);
+                                            if (!clone)
+                                                continue;
+                                            clone->setSource(time);
+                                            // Replace any case-variant native controller for the same node.
+                                            for (auto it = controllers.begin(); it != controllers.end();)
+                                                if (Misc::StringUtils::ciEqual(it->first, name))
+                                                    it = controllers.erase(it);
+                                                else
+                                                    ++it;
+                                            controllers.emplace(node->first, clone);
+                                        }
+                                    }
+                                }
+                            }
+                            catch (const std::exception& e)
+                            {
+                                Log(Debug::Warning) << "[FirstPersonBody] body clip " << clip << ": " << e.what();
+                            }
+                        }
+                    }
+                }
+                for (auto it = controllers.begin(); it != controllers.end(); ++it)
                 {
                     osg::ref_ptr<osg::Node> node = getNodeMap().at(
                         it->first); // this should not throw, we already checked for the node existing in addAnimSource
