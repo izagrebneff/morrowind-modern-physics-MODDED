@@ -228,6 +228,8 @@ namespace MWLua
             auto animation = getMutableAnimationOrThrow(object);
             animation->play(lowerGroup, priority, blendMask, autoDisable, speed, start, stop, startPoint, loops,
                 forceLoop || animation->isLoopingAnimation(lowerGroup));
+            if (options.get_or("hybridDeath", false) && startPoint < 1.f && animation->isPlaying(lowerGroup))
+                animation->mHybridDeathGroup = lowerGroup;
         };
 
         api["hasGroup"] = [](const LObject& object, std::string_view groupname) -> bool {
