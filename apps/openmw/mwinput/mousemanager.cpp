@@ -120,10 +120,10 @@ namespace MWInput
         if (mMouseLookEnabled && !input->controlsDisabled() && canGesture())
         {
             auto& player = MWBase::Environment::get().getWorld()->getPlayer();
-            if (player.directionalHeld())
+            if (player.directionalHeld() && !player.directionalAttack())
             {
                 player.directionalMotion(arg.xrel, arg.yrel, Settings::modernPhysics().mDirectionalThreshold,
-                    Settings::modernPhysics().mDirectionalInvert);
+                    Settings::modernPhysics().mDirectionalInvert, Settings::modernPhysics().mDirectionalInvertHorizontal);
                 if (Settings::modernPhysics().mDirectionalLock)
                     return;
             }

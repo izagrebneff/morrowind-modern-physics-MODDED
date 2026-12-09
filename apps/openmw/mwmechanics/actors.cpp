@@ -389,14 +389,16 @@ namespace MWMechanics
                     = isPlayer && MWBase::Environment::get().getWorld()->isPlayerAttackSuppressed();
                 stats.setAttackingOrSpell(controls.mUse != AttackType::NoAttack && !attackSuppressed);
                 stats.setAttackType(attackTypeName(controls.mUse));
-                if (isPlayer && Settings::modernPhysics().mDirectionalCombat)
-                {
-                    const auto& player = MWBase::Environment::get().getWorld()->getPlayer();
-                    if (player.directionalHeld() && player.directionalAttack() == 0)
-                        stats.setAttackingOrSpell(false);
-                }
+
 
                 controls.mChanged = false;
+            }
+            // Gate the wind-up every simulation tick, not only when Lua writes controls.
+            if (isPlayer && Settings::modernPhysics().mDirectionalCombat)
+            {
+                const auto& player = MWBase::Environment::get().getWorld()->getPlayer();
+                if (player.directionalHeld() && player.directionalAttack() == 0)
+                    stats.setAttackingOrSpell(false);
             }
             // For the player we don't need to copy these values to Lua because mwinput doesn't change them.
             // All handling of these player controls was moved from C++ to a built-in Lua script.

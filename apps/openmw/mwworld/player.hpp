@@ -97,10 +97,10 @@ namespace MWWorld
         void endDirectionalAttack() { mDirectionalHeld = false; mDirectionalAttack = 0; }
         bool directionalHeld() const { return mDirectionalHeld; }
         int directionalAttack() const { return mDirectionalAttack; }
-        void directionalMotion(float x, float y, int threshold, bool invert)
+        void directionalMotion(float x, float y, int threshold, bool invert, bool invertHorizontal)
         {
             if (!mDirectionalHeld || mDirectionalAttack) return;
-            mDirectionalX += x; mDirectionalY += invert ? -y : y;
+            mDirectionalX += invertHorizontal ? -x : x; mDirectionalY += invert ? -y : y;
             const float ax = mDirectionalX < 0 ? -mDirectionalX : mDirectionalX;
             const float ay = mDirectionalY < 0 ? -mDirectionalY : mDirectionalY;
             if (ax >= threshold || ay >= threshold)

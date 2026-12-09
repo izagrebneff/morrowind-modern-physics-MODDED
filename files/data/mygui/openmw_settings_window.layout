@@ -184,11 +184,19 @@
                     <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional invert y"/><UserString key="SettingType" value="CheckButton"/></Widget>
                     <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DirectionalCombatInvert}"/></Widget>
                 </Widget>
-                <Widget type="Widget" position="4 100 352 45" align="Left Top HStretch">
+                <Widget type="HBox" position="4 100 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional invert x"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DirectionalCombatInvertHorizontal}"/></Widget>
+                </Widget>
+                <Widget type="HBox" position="4 130 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional notifications"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DirectionalCombatNotify}"/></Widget>
+                </Widget>
+                <Widget type="Widget" position="4 166 352 45" align="Left Top HStretch">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" name="DirectionalCombatThresholdText"><Property key="Caption" value="#{OMWEngine:DirectionalCombatThreshold}"/></Widget>
                     <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch"><Property key="Range" value="100"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional threshold"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="1"/><UserString key="SettingMax" value="100"/><UserString key="SettingLabelWidget" value="DirectionalCombatThresholdText"/><UserString key="SettingLabelCaption" value="DirectionalCombatThresholdValue"/></Widget>
                 </Widget>
-                <Widget type="Widget" position="4 149 352 45" align="Left Top HStretch">
+                <Widget type="Widget" position="4 215 352 45" align="Left Top HStretch">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" name="DirectionalCombatTimeoutText"><Property key="Caption" value="#{OMWEngine:DirectionalCombatTimeout}"/></Widget>
                     <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch"><Property key="Range" value="951"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="directional timeout"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="50"/><UserString key="SettingMax" value="1000"/><UserString key="SettingLabelWidget" value="DirectionalCombatTimeoutText"/><UserString key="SettingLabelCaption" value="DirectionalCombatTimeoutValue"/></Widget>
                 </Widget>

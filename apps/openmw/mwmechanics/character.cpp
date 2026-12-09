@@ -1741,7 +1741,17 @@ namespace MWMechanics
                             const int gesture = Settings::modernPhysics().mDirectionalCombat ? player.directionalAttack() : 0;
                             const auto desired = getDesiredAttackType();
                             if (gesture && weapclass == ESM::WeaponType::Melee)
+                            {
                                 mAttackType = gesture == 3 ? "thrust" : gesture == 4 ? "chop" : "slash";
+                                if (Settings::modernPhysics().mDirectionalNotify)
+                                {
+                                    const char* message = gesture == 1 ? "#{OMWEngine:DirectionalAttackLeft}"
+                                        : gesture == 2 ? "#{OMWEngine:DirectionalAttackRight}"
+                                        : gesture == 3 ? "#{OMWEngine:DirectionalAttackThrust}"
+                                                       : "#{OMWEngine:DirectionalAttackChop}";
+                                    MWBase::Environment::get().getWindowManager()->messageBox(message);
+                                }
+                            }
                             else if (desired == "chop" || desired == "slash" || desired == "thrust")
                                 mAttackType = desired;
                             else if (Settings::game().mBestAttack)

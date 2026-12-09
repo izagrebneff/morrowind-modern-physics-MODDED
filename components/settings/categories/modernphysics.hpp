@@ -13,6 +13,8 @@ namespace Settings
         SettingValue<bool> mDirectionalCombat{ mIndex, "Modern Physics", "directional combat" };
         SettingValue<bool> mDirectionalLock{ mIndex, "Modern Physics", "directional lock camera" };
         SettingValue<bool> mDirectionalInvert{ mIndex, "Modern Physics", "directional invert y" };
+        SettingValue<bool> mDirectionalInvertHorizontal{ mIndex, "Modern Physics", "directional invert x" };
+        SettingValue<bool> mDirectionalNotify{ mIndex, "Modern Physics", "directional notifications" };
         SettingValue<int> mDirectionalThreshold{ mIndex, "Modern Physics", "directional threshold" };
         SettingValue<int> mDirectionalTimeout{ mIndex, "Modern Physics", "directional timeout" };
 

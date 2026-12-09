@@ -284,9 +284,16 @@ BloodQualityRestart: "Restart the game to apply texture resolution. Reload a sav
 
 DirectionalCombatTab: "Directional combat"
 DirectionalCombatEnabled: "Mouse directional attacks"
-DirectionalCombatLock: "Lock mouse look while attacking"
+DirectionalCombatLock: "Lock look until attack direction is selected"
 DirectionalCombatInvert: "Invert vertical gesture"
 DirectionalCombatThreshold: "Mouse motion threshold"
 DirectionalCombatThresholdValue: "Motion threshold: {value}"
 DirectionalCombatTimeout: "Gesture timeout"
 DirectionalCombatTimeoutValue: "Gesture timeout: {value} ms"
+
+DirectionalCombatInvertHorizontal: "Invert left and right swings"
+DirectionalCombatNotify: "Attack direction notifications"
+DirectionalAttackLeft: "Left swing"
+DirectionalAttackRight: "Right swing"
+DirectionalAttackThrust: "Thrust"
+DirectionalAttackChop: "Chop"

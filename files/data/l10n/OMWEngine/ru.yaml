@@ -283,9 +283,16 @@ BloodQualityRestart: "Для изменения разрешения перез�
 
 DirectionalCombatTab: "Направленные атаки"
 DirectionalCombatEnabled: "Направленные атаки мышью"
-DirectionalCombatLock: "Блокировка обзора при атаке"
+DirectionalCombatLock: "Блокировка обзора до выбора атаки"
 DirectionalCombatInvert: "Инверсия вертикального жеста"
 DirectionalCombatThreshold: "Порог движения мыши"
 DirectionalCombatThresholdValue: "Порог движения: {value}"
 DirectionalCombatTimeout: "Время ожидания жеста"
 DirectionalCombatTimeoutValue: "Время ожидания: {value} мс"
+
+DirectionalCombatInvertHorizontal: "Инверсия левого и правого замаха"
+DirectionalCombatNotify: "Уведомления о типе атаки"
+DirectionalAttackLeft: "Левый замах"
+DirectionalAttackRight: "Правый замах"
+DirectionalAttackThrust: "Колющий удар"
+DirectionalAttackChop: "Рубящий удар"
