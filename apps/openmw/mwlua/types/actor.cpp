@@ -395,7 +395,7 @@ namespace MWLua
             if (!Settings::modernPhysics().mDirectionalCombat || !player.directionalHeld()
                 || player.getDrawState() != MWMechanics::DrawState::Weapon)
                 return false;
-            auto* mechanics = env.getMechanicsManager();
+            const auto mechanics = env.getMechanicsManager();
             if (mechanics->isAttackingOrSpell(self.ptr()) && !mechanics->isAttackPreparing(self.ptr()))
                 return false;
             player.requestDirectionalCancel();
