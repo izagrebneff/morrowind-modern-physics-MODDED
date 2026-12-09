@@ -54,6 +54,7 @@ namespace MWRender
         VFS::Path::Normalized mHeadModel;
         VFS::Path::Normalized mHairModel;
         ViewMode mViewMode;
+        bool mFirstPersonBody = false;
         bool mShowWeapons;
         bool mShowCarriedLeft;
 

@@ -50,6 +50,27 @@
 namespace
 {
 
+    // Stage 1: expose only the lower body. Do not add a second actor or a second set of hands.
+    bool isFirstPersonLowerBody(ESM::PartReferenceType part)
+    {
+        switch (part)
+        {
+            case ESM::PRT_Groin:
+            case ESM::PRT_Skirt:
+            case ESM::PRT_RLeg:
+            case ESM::PRT_LLeg:
+            case ESM::PRT_RKnee:
+            case ESM::PRT_LKnee:
+            case ESM::PRT_RAnkle:
+            case ESM::PRT_LAnkle:
+            case ESM::PRT_RFoot:
+            case ESM::PRT_LFoot:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     VFS::Path::Normalized getVampireHead(ESM::RefId race, bool female)
     {
         static std::map<std::pair<ESM::RefId, bool>, const ESM::BodyPart*> sVampireMapping;
@@ -578,7 +599,25 @@ namespace MWRender
             smodel = Misc::ResourceHelpers::correctActorModelPath(model, mResourceSystem->getVFS());
         }
 
+        // Opt in via a separate asset, never replace the installed vanilla first-person skeleton.
+        const VFS::Path::Normalized bodySkeleton("meshes/brutal_fp/xbase_anim.1st.nif");
+        mFirstPersonBody = is1stPerson && !isBeast && !isWerewolf
+            && mPtr == MWBase::Environment::get().getWorld()->getPlayerPtr()
+            && mResourceSystem->getVFS()->exists(bodySkeleton);
+        if (mFirstPersonBody)
+            smodel = Misc::ResourceHelpers::correctActorModelPath(bodySkeleton, mResourceSystem->getVFS());
+
         setObjectRoot(smodel, true, true, false);
+        if (mFirstPersonBody && (!getNode("Left Foot") || !getNode("Right Foot") || !getNode("Groin")
+                || !getNode("Camera") || !getNode("Weapon Bone")))
+        {
+            Log(Debug::Warning) << "[FirstPersonBody] incompatible skeleton, using stock first person";
+            mFirstPersonBody = false;
+            smodel = defaultSkeleton;
+            setObjectRoot(smodel, true, true, false);
+        }
+        if (mFirstPersonBody)
+            Log(Debug::Info) << "[FirstPersonBody] Stage 1 lower body enabled";
 
         updateParts();
 
@@ -735,11 +774,14 @@ namespace MWRender
 
         const std::vector<const ESM::BodyPart*>& parts
             = getBodyParts(race, !mNpc->isMale(), mViewMode == VM_FirstPerson, isWerewolf);
+        const auto* lowerParts = mFirstPersonBody
+            ? &getBodyParts(race, !mNpc->isMale(), false, isWerewolf) : nullptr;
         for (int part = ESM::PRT_Neck; part < ESM::PRT_Count; ++part)
         {
             if (mPartPriorities[part] < 1)
             {
-                if (const ESM::BodyPart* bodypart = parts[part])
+                const bool lower = lowerParts && isFirstPersonLowerBody(static_cast<ESM::PartReferenceType>(part));
+                if (const ESM::BodyPart* bodypart = lower ? (*lowerParts)[part] : parts[part])
                     addOrReplaceIndividualPart(static_cast<ESM::PartReferenceType>(part), -1, 1,
                         Misc::ResourceHelpers::correctMeshPath(bodypart->mModel.getNormalized()));
             }
@@ -953,9 +995,15 @@ namespace MWRender
         const MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
         const MWWorld::Store<ESM::BodyPart>& partStore = store.get<ESM::BodyPart>();
 
-        const char* ext = (mViewMode == VM_FirstPerson) ? ".1st" : "";
         for (const ESM::PartReference& part : parts)
         {
+            const auto partType = static_cast<ESM::PartReferenceType>(part.mPart);
+            const bool lower = mFirstPersonBody && isFirstPersonLowerBody(partType);
+            if (mFirstPersonBody && (partType == ESM::PRT_Head || partType == ESM::PRT_Hair
+                    || partType == ESM::PRT_Neck || partType == ESM::PRT_Cuirass
+                    || partType == ESM::PRT_LPauldron || partType == ESM::PRT_RPauldron))
+                continue;
+            const char* ext = (mViewMode == VM_FirstPerson && !lower) ? ".1st" : "";
             const ESM::BodyPart* bodypart = nullptr;
             if (!mNpc->isMale() && !part.mFemale.empty())
             {
