@@ -513,6 +513,8 @@ namespace MWRender
 
         /// Sample relative bone motion from consecutive death-animation frames.
         /// Skips missing bones and invalid frame times; no extra scene updates.
+        // Set only by a Lua death replacement during the initial death dispatch.
+        std::string mHybridDeathGroup;
         void sampleDeathRagdollMotion(float duration);
         const std::map<std::string, osg::Vec3f, std::less<>>& getDeathRagdollMotion() const
         {
