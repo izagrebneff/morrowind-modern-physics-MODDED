@@ -35,6 +35,8 @@
 #include <components/sceneutil/positionattitudetransform.hpp>
 
 #include "../mwrender/animation.hpp"
+#include "../mwphysics/raycasting.hpp"
+#include "../mwphysics/ragdoll.hpp"
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -376,6 +378,13 @@ namespace MWMechanics
     void CharacterController::resetCurrentDeathState()
     {
         clearStateAnimation(mCurrentDeath);
+        mHybridDeath = false;
+        mHybridDeathTime = 0.f;
+        if (mAnimation)
+        {
+            mAnimation->mHybridDeathGroup.clear();
+            mAnimation->sampleDeathRagdollMotion(0.f);
+        }
         mDeathState = CharState_None;
     }
 
@@ -894,6 +903,19 @@ namespace MWMechanics
         // how the corpse lies after loading a save). Only as it dies; a ragdoll already going keeps going.
         if (mRagdoll)
             return;
+        if (mDying && mPtr != getPlayer() && mPtr.getClass().isNpc() && mLuaAnimations)
+        {
+            mAnimation->mHybridDeathGroup.clear();
+            mAnimation->sampleDeathRagdollMotion(0.f);
+            playDeath(startpoint, mDeathState);
+            if (!mAnimation->mHybridDeathGroup.empty())
+            {
+                mHybridDeath = true;
+                mHybridDeathTime = 0.f;
+                mRagdollRestored = true;
+                return;
+            }
+        }
         if (mDying && startRagdoll())
         {
             mCurrentDeath = deathStateToAnimGroup(mDeathState);
@@ -2521,10 +2543,91 @@ namespace MWMechanics
             }
         }
 
+        // Capture the last safe skeleton before advancing the replacement clip.
+        std::vector<std::pair<std::string, osg::Matrixf>> previous;
+        if (mHybridDeath && !mRagdoll)
+            for (const auto& bone : MWPhysics::Ragdoll::getRequiredBones())
+                if (const auto pose = mAnimation->getBoneWorldMatrix(bone))
+                    previous.emplace_back(bone, *pose);
+
         osg::Vec3f movementFromAnimation
             = mAnimation->runAnimation(mSkipAnim && !isScriptedAnimPlaying() ? 0.f : duration);
         if (mDeathState != CharState_None && !mRagdoll)
             mAnimation->sampleDeathRagdollMotion(duration);
+
+        if (mHybridDeath)
+        {
+            mHybridDeathTime += duration;
+            bool blocked = false;
+            bool uneven = false;
+            const auto* ray = world->getRayCasting();
+            const int mask = MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
+                | MWPhysics::CollisionType_HeightMap;
+            float lowestGround = 0.f, highestGround = 0.f;
+            bool foundGround = false, missingGround = false, nearGround = false;
+            if (ray && !mRagdoll)
+            {
+                for (const auto& [bone, oldPose] : previous)
+                {
+                    const auto pose = mAnimation->getBoneWorldMatrix(bone);
+                    if (!pose)
+                        continue;
+                    const auto from = oldPose.getTrans();
+                    const auto to = pose->getTrans();
+                    const auto delta = to - from;
+                    // Sweep the bones against static geometry; floor contacts also
+                    // trigger physics rather than forcing the animation through it.
+                    if (delta.length2() > 0.01f && ray->castSphere(from, to, 2.f, mask).mHit)
+                    {
+                        blocked = true;
+                        break;
+                    }
+                    if (bone == "Bip01 Pelvis" || bone == "Bip01 Spine1" || bone == "Bip01 Head"
+                        || bone == "Bip01 L Calf" || bone == "Bip01 R Calf")
+                    {
+                        const auto support = ray->castRay(to + osg::Vec3f(0, 0, 2),
+                            to - osg::Vec3f(0, 0, 100), mask);
+                        if (!support.mHit)
+                        {
+                            missingGround = true;
+                            continue;
+                        }
+                        const float z = support.mHitPos.z();
+                        nearGround |= to.z() - z < 22.f;
+                        if (!foundGround)
+                            lowestGround = highestGround = z;
+                        else
+                        {
+                            lowestGround = std::min(lowestGround, z);
+                            highestGround = std::max(highestGround, z);
+                        }
+                        foundGround = true;
+                    }
+                }
+                uneven = nearGround && (missingGround || highestGround - lowestGround > 14.f);
+            }
+            if (mRagdoll || blocked || uneven || mHybridDeathTime >= 2.5f
+                || !mAnimation->isPlaying(mAnimation->mHybridDeathGroup))
+            {
+                mHybridDeath = false;
+                mAnimation->mHybridDeathGroup.clear();
+                if (!mRagdoll)
+                {
+                    if (blocked)
+                    {
+                        // Rewind the penetrating frame before building the bodies.
+                        for (const auto& [bone, pose] : previous)
+                            mAnimation->setBoneWorldMatrix(bone, pose);
+                    }
+                    if (startRagdoll())
+                    {
+                        mAnimation->stopAllAnimations();
+                        movementFromAnimation = osg::Vec3f();
+                        driveRagdoll();
+                    }
+                }
+            }
+        }
 
         if (mPtr.getClass().isActor() && !isScriptedAnimPlaying())
         {
@@ -2894,7 +2997,7 @@ namespace MWMechanics
         }
 
         MWMechanics::CreatureStats& cStats = mPtr.getClass().getCreatureStats(mPtr);
-        if (isAnimPlaying(mCurrentDeath))
+        if (mHybridDeath || isAnimPlaying(mCurrentDeath))
             return Result_DeathAnimPlaying;
         if (!cStats.isDeathAnimationFinished())
         {
