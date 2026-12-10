@@ -1656,12 +1656,18 @@ namespace MWRender
             if (color == "magic_shock") return osg::Vec3f(.16f,.075f,.22f);
             if (color == "magic_poison") return osg::Vec3f(.29f,.56f,.075f);
             if (color == "magic_damage") return osg::Vec3f(.30f,.10f,.42f);
-            const float brightness = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodBrightness), 10, 100) / 100.f;
+            const auto& cfg = Settings::modernPhysics();
+            int value = static_cast<int>(cfg.mBloodBrightnessRed);
+            if (color == "tx_blood_green.dds") value = static_cast<int>(cfg.mBloodBrightnessGreen);
+            if (color == "tx_blood_blue.dds") value = static_cast<int>(cfg.mBloodBrightnessBlue);
+            if (color == "tx_blood_gold.dds") value = static_cast<int>(cfg.mBloodBrightnessGold);
+            if (color == "tx_blood_orange.dds") value = static_cast<int>(cfg.mBloodBrightnessOrange);
+            if (color == "tx_blood_dark.dds") value = static_cast<int>(cfg.mBloodBrightnessDark);
+            const float brightness = std::clamp(value, 0, 100) / 100.f;
             if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f) * brightness;
             if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f) * brightness;
             if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f) * brightness;
             if (color == "tx_blood_orange.dds") return osg::Vec3f(.88f, .24f, .025f) * brightness;
-            if (color == "tx_blood_white.dds") return osg::Vec3f(.88f, .88f, .88f) * brightness;
             if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f) * brightness;
             return osg::Vec3f(.46f, .025f, .018f) * brightness;
         }
@@ -1670,7 +1676,7 @@ namespace MWRender
             const std::vector<SceneUtil::SurfaceDecals::Anchor>& anchors, unsigned style, const std::string& color)
         {
             const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray());
-            if (!vertices || color == "none" || color == "tx_blood_energy.dds") return {};
+            if (!vertices || color == "none" || color == "tx_blood_energy.dds" || color == "tx_blood_white.dds") return {};
             float best = std::numeric_limits<float>::infinity();
             std::optional<MaterialBloodWound> result;
             for (std::size_t i = 0; i + 2 < anchors.size(); i += 3)
@@ -2234,6 +2240,7 @@ namespace MWRender
             const unsigned style = magical ? 20 + magicType*3 + std::uniform_int_distribution<unsigned>(0,2)(rng)
                 : firstStyle + std::uniform_int_distribution<unsigned>(0,kind == "pierce" ? 4 : 9)(rng);
             const std::string color = magicType >= 0 ? magicColors[magicType] : mPtr.getRefData().mMeleeBloodTexture;
+            if (color == "none" || color == "tx_blood_energy.dds" || color == "tx_blood_white.dds") return false;
             if (!getMeleeBloodTexture(mResourceSystem, style)) return false;
             const auto groupOf = [](const std::string& record) -> std::uint64_t {
                 const auto pos = record.rfind(" @");

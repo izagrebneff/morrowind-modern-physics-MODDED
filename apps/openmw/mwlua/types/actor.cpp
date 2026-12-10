@@ -42,7 +42,7 @@ namespace MWLua
         if (victim.isEmpty() || !victim.getClass().isActor())
             return false;
         const auto& texture = victim.getRefData().mMeleeBloodTexture;
-        if (texture == "none" || texture == "tx_blood_energy.dds")
+        if (texture == "none" || texture == "tx_blood_energy.dds" || texture == "tx_blood_white.dds")
             return false;
         std::string model(victim.getClass().getModel(victim).value());
         std::string id = victim.getClass().isNpc() ? "" : victim.getCellRef().getRefId().serializeText();

@@ -28,6 +28,12 @@ namespace Settings
         SettingValue<int> mBloodSize{ mIndex, "Modern Physics", "blood size" };
         SettingValue<int> mBloodLimit{ mIndex, "Modern Physics", "blood limit" };
         SettingValue<int> mBloodBrightness{ mIndex, "Modern Physics", "blood brightness" };
+        SettingValue<int> mBloodBrightnessRed{ mIndex, "Modern Physics", "blood brightness red" };
+        SettingValue<int> mBloodBrightnessGreen{ mIndex, "Modern Physics", "blood brightness green" };
+        SettingValue<int> mBloodBrightnessBlue{ mIndex, "Modern Physics", "blood brightness blue" };
+        SettingValue<int> mBloodBrightnessGold{ mIndex, "Modern Physics", "blood brightness gold" };
+        SettingValue<int> mBloodBrightnessOrange{ mIndex, "Modern Physics", "blood brightness orange" };
+        SettingValue<int> mBloodBrightnessDark{ mIndex, "Modern Physics", "blood brightness dark" };
         SettingValue<int> mBloodTextureQuality{ mIndex, "Modern Physics", "blood texture quality" };
 
         SettingValue<bool> mRecoverableStuckProjectiles{ mIndex, "Modern Physics",

@@ -129,25 +129,115 @@
                     </Widget>
                 </Widget>
 
-                <Widget type="Widget" position="380 4 240 45" align="Left Top HStretch">
-                    <Widget type="TextBox" skin="NormalText" position="0 0 240 18" align="Left Top" name="BloodBrightnessText">
-                        <Property key="Caption" value="#{OMWEngine:BloodBrightness}"/>
+                <Widget type="Widget" position="362 4 236 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessRedText">
+                        <Property key="Caption" value="#{OMWEngine:BloodBrightnessRed}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 240 14" align="Left Top HStretch">
-                        <Property key="Range" value="91"/>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
                         <UserString key="SettingType" value="Slider"/>
                         <UserString key="SettingCategory" value="Modern Physics"/>
-                        <UserString key="SettingName" value="blood brightness"/>
+                        <UserString key="SettingName" value="blood brightness red"/>
                         <UserString key="SettingValueType" value="Integer"/>
-                        <UserString key="SettingMin" value="10"/>
+                        <UserString key="SettingMin" value="0"/>
                         <UserString key="SettingMax" value="100"/>
-                        <UserString key="SettingLabelWidget" value="BloodBrightnessText"/>
-                        <UserString key="SettingLabelCaption" value="BloodBrightnessValue"/>
+                        <UserString key="SettingLabelWidget" value="BloodBrightnessRedText"/>
+                        <UserString key="SettingLabelCaption" value="BloodBrightnessRedValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="380 53 240 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 53 236 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessGreenText">
+                        <Property key="Caption" value="#{OMWEngine:BloodBrightnessGreen}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood brightness green"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodBrightnessGreenText"/>
+                        <UserString key="SettingLabelCaption" value="BloodBrightnessGreenValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="362 102 236 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessBlueText">
+                        <Property key="Caption" value="#{OMWEngine:BloodBrightnessBlue}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood brightness blue"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodBrightnessBlueText"/>
+                        <UserString key="SettingLabelCaption" value="BloodBrightnessBlueValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="362 151 236 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessGoldText">
+                        <Property key="Caption" value="#{OMWEngine:BloodBrightnessGold}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood brightness gold"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodBrightnessGoldText"/>
+                        <UserString key="SettingLabelCaption" value="BloodBrightnessGoldValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="362 200 236 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessOrangeText">
+                        <Property key="Caption" value="#{OMWEngine:BloodBrightnessOrange}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood brightness orange"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodBrightnessOrangeText"/>
+                        <UserString key="SettingLabelCaption" value="BloodBrightnessOrangeValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="362 249 236 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessDarkText">
+                        <Property key="Caption" value="#{OMWEngine:BloodBrightnessDark}"/>
+                    </Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                        <Property key="Range" value="101"/>
+                        <Property key="Page" value="1"/>
+                        <Property key="WheelPage" value="1"/>
+                        <UserString key="SettingType" value="Slider"/>
+                        <UserString key="SettingCategory" value="Modern Physics"/>
+                        <UserString key="SettingName" value="blood brightness dark"/>
+                        <UserString key="SettingValueType" value="Integer"/>
+                        <UserString key="SettingMin" value="0"/>
+                        <UserString key="SettingMax" value="100"/>
+                        <UserString key="SettingLabelWidget" value="BloodBrightnessDarkText"/>
+                        <UserString key="SettingLabelCaption" value="BloodBrightnessDarkValue"/>
+                    </Widget>
+                </Widget>
+                <Widget type="Widget" position="362 298 236 45" align="Left Top HStretch">
                     <Widget type="TextBox" skin="NormalText" position="0 0 240 18" align="Left Top" name="BloodTextureQualityText">
                         <Property key="Caption" value="#{OMWEngine:BloodTextureQuality}"/>
                     </Widget>
@@ -165,7 +255,7 @@
                         <UserString key="SettingLabelCaption" value="BloodTextureQualityValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="TextBox" skin="NormalText" position="380 105 240 42" align="Left Top HStretch">
+                <Widget type="TextBox" skin="NormalText" position="362 350 236 42" align="Left Top HStretch">
                     <Property key="Caption" value="#{OMWEngine:BloodQualityRestart}"/>
                 </Widget>
 
