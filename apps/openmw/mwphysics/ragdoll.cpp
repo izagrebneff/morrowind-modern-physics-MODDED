@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <limits>
 #include <mutex>
 #include <string_view>
@@ -108,6 +109,7 @@ namespace MWPhysics
         }
 
         std::string mBone;
+        bool mFlexibleAppendage = false;
         std::unique_ptr<btCollisionShape> mShape;
         std::unique_ptr<RagdollMotionState> mMotionState;
         btRigidBody* mBody = nullptr; // owned by mCollisionObject
@@ -128,6 +130,17 @@ namespace MWPhysics
 
     namespace
     {
+        // Match named appendages without changing the collision of the torso or legs.
+        bool flexibleAppendage(std::string_view bone, bool flying)
+        {
+            std::string name(bone);
+            for (char& c : name)
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return name.find("tail") != std::string::npos
+                || (flying && (name.find("wing") != std::string::npos
+                    || name.find("feather") != std::string::npos));
+        }
+
         struct PartDef
         {
             std::string_view mBone;
@@ -340,6 +353,28 @@ namespace MWPhysics
             std::erase_if(chosen, [&](size_t i) { return bones[i].mRadius < cutoff; });
             chosen.resize(std::min(chosen.size(), maxParts));
         }
+        // Reserve a bounded number of extra physical segments for thin wings/tails.
+        const bool flying = actor.getClass().canFly(actor);
+        const auto appendage = [&](size_t i) {
+            for (size_t depth = 0; depth < bones.size(); ++depth)
+            {
+                if (flexibleAppendage(bones[i].mName, flying)) return true;
+                const int parent = bones[i].mParent;
+                if (parent < 0 || static_cast<size_t>(parent) >= bones.size()
+                    || static_cast<size_t>(parent) == i) break;
+                i = static_cast<size_t>(parent);
+            }
+            return false;
+        };
+        size_t extra = 0;
+        for (size_t i = 0; i < bones.size() && extra < 12; ++i)
+            if (appendage(i) && bones[i].mRadius > 0.5f
+                && std::find(chosen.begin(), chosen.end(), i) == chosen.end())
+            {
+                chosen.push_back(i);
+                ++extra;
+            }
+        std::sort(chosen.begin(), chosen.end());
         if (chosen.size() < 2)
             return nullptr;
 
@@ -354,6 +389,7 @@ namespace MWPhysics
             const SkinnedBone& bone = bones[i];
             auto part = std::make_shared<Part>(actor);
             part->mBone = bone.mName;
+            part->mFlexibleAppendage = appendage(i);
             const btTransform boneWorld = withoutScale(bone.mWorld, part->mBoneScale);
             const float scale = part->mBoneScale.x();
 
@@ -386,7 +422,9 @@ namespace MWPhysics
             part->mShape->getAabb(btTransform::getIdentity(), aabbMin, aabbMax);
             const btVector3 size = aabbMax - aabbMin;
             const float volume = static_cast<float>(size.x() * size.y() * size.z()) * 0.6f / (70.f * 70.f * 70.f);
-            makeBody(*part, bodyWorld, std::clamp(volume * 1000.f, 0.3f, 200.f), thickness);
+            makeBody(*part, bodyWorld, part->mFlexibleAppendage
+                ? std::clamp(volume * 150.f, 0.15f, 3.f)
+                : std::clamp(volume * 1000.f, 0.3f, 200.f), thickness);
 
 
             partOfBone[i] = static_cast<int>(ragdoll->mParts.size());
@@ -410,8 +448,12 @@ namespace MWPhysics
         };
         int root = 0;
         for (size_t i = 0; i < chosen.size(); ++i)
-            if (parentPart(chosen[i]) < 0 && bones[chosen[i]].mRadius > bones[chosen[root]].mRadius)
+            if (!ragdoll->mParts[i]->mFlexibleAppendage
+                && (ragdoll->mParts[root]->mFlexibleAppendage
+                    || (parentPart(chosen[i]) < 0 && bones[chosen[i]].mRadius > bones[chosen[root]].mRadius)))
                 root = static_cast<int>(i);
+        // In unusual rigs the largest non-appendage may not be a hierarchy root.
+        // Preserve a tree by leaving the chosen root unconstrained to its parent.
         const FatalImpact impact(actor, velocity, kick, false);
         const btVector3 pivot = ragdoll->mParts[static_cast<size_t>(root)]->mBody->getWorldTransform().getOrigin();
         for (const auto& part : ragdoll->mParts)
@@ -423,7 +465,7 @@ namespace MWPhysics
             int parent = parentPart(chosen[i]);
             if (parent < 0 && static_cast<int>(i) != root)
                 parent = root;
-            if (parent >= 0)
+            if (parent >= 0 && static_cast<int>(i) != root)
                 ragdoll->addJoint(parent, i, bones[chosen[i]].mWorld.getTrans(), 30, 30, 15);
         }
         ragdoll->mMainPartIndex = static_cast<size_t>(root);
@@ -622,8 +664,13 @@ namespace MWPhysics
         // in PhysicsTaskScheduler, because their capsules overlap at the joints.
         // Other ragdolls and loose items remain normally collidable.
         for (const auto& part : mParts)
+        {
             mTaskScheduler->addRigidBody(part->mBody, CollisionType_Dynamic,
+                part->mFlexibleAppendage ? 0 :
                 CollisionType_DynamicSupport | CollisionType_Actor | CollisionType_Dynamic | CollisionType_Projectile);
+            if (part->mFlexibleAppendage)
+                part->mBody->setDamping(0.22f, 0.16f);
+        }
 
         if (mFlyingCorpse)
         {
@@ -633,7 +680,10 @@ namespace MWPhysics
             auto controller = std::make_unique<FlyingCorpseFall>();
             for (const auto& part : mParts)
             {
-                part->mBody->setDamping(0.65f, 0.38f);
+                if (part->mFlexibleAppendage)
+                    part->mBody->setDamping(0.45f, 0.12f);
+                else
+                    part->mBody->setDamping(0.65f, 0.38f);
                 controller->mBodies.push_back(part->mBody);
             }
             mFlyingFallController = std::move(controller);
@@ -662,8 +712,11 @@ namespace MWPhysics
             parent, child, parent.getWorldTransform().inverse() * jointWorld, childWorld.inverse() * jointWorld);
         // Firm limits (little give, quickly corrected), so joints don't stretch.
         const float flyingScale = mFlyingCorpse ? 1.4f : 1.f;
-        joint->setLimit(btRadians(swing1 * flyingScale), btRadians(swing2 * flyingScale),
-            btRadians(twist * flyingScale), 0.9f, 0.55f, 0.9f);
+        if (mParts[childIndex]->mFlexibleAppendage)
+            joint->setLimit(btRadians(80.f), btRadians(75.f), btRadians(45.f), 0.95f, 0.25f, 0.85f);
+        else
+            joint->setLimit(btRadians(swing1 * flyingScale), btRadians(swing2 * flyingScale),
+                btRadians(twist * flyingScale), 0.9f, 0.55f, 0.9f);
         // Brutal Morrowind solves ragdoll joint anchors more tightly than the
         // generic world solver.  In particular, a heavy landing or strong
         // impact must not pull the shoulders and neck away from the torso.
@@ -749,6 +802,13 @@ namespace MWPhysics
             const btScalar frequency = btScalar(.55) * SIMD_2_PI;
             control.tone = { inertia * frequency * frequency, 4 * inertia * frequency,
                 gravityTorque * btScalar(.06), gravityTorque * btScalar(.30) };
+            if (mParts[childIndex]->mFlexibleAppendage)
+            {
+                control.tone.stiffness *= btScalar(.12);
+                control.tone.damping *= btScalar(.18);
+                control.tone.maxSpring *= btScalar(.15);
+                control.tone.maxDamping *= btScalar(.25);
+            }
             controller->mLinks.push_back(control);
         }
 
@@ -984,6 +1044,7 @@ namespace MWPhysics
     {
         for (const auto& part : mParts)
         {
+            if (part->mFlexibleAppendage) continue;
             btTransform bodyWorld;
             part->mMotionState->getWorldTransform(bodyWorld);
             const osg::Vec3f position = Misc::Convert::toOsg(bodyWorld.getOrigin());

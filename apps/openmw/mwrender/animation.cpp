@@ -1661,7 +1661,7 @@ namespace MWRender
             if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f) * brightness;
             if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f) * brightness;
             if (color == "tx_blood_orange.dds") return osg::Vec3f(.88f, .24f, .025f) * brightness;
-            if (color == "tx_blood_white.dds") return osg::Vec3f(.88f, .88f, .88f) * brightness;
+            if (color == "tx_blood_white.dds") return osg::Vec3f(0.f, 0.f, 0.f);
             if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f) * brightness;
             return osg::Vec3f(.46f, .025f, .018f) * brightness;
         }
@@ -1988,7 +1988,8 @@ namespace MWRender
                 std::size_t count;
                 std::string color;
                 if (!(in >> part >> ordinal >> fingerprint >> style >> std::quoted(color) >> count)
-                    || style >= 70 || color.size() > 64 || count == 0 || count > 3072 || count % 3) continue;
+                    || style >= 70 || color.size() > 64 || count == 0 || count > 3072 || count % 3
+                    || color == "tx_blood_white.dds" || color == "tx_blood_energy.dds" || color == "none") continue;
                 auto selected = std::find_if(surfaces.begin(), surfaces.end(), [&](const Surface& surface) {
                     return surface.part == part && surface.ordinal == ordinal && surface.fingerprint == fingerprint;
                 });
