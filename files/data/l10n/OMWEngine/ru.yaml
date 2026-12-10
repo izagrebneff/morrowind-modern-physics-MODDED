@@ -329,3 +329,13 @@ WeaponBloodBrightnessOrange: "Оранжевая кровь"
 WeaponBloodBrightnessOrangeValue: "Оранжевая кровь: {value}%"
 WeaponBloodBrightnessDark: "Тёмная кровь"
 WeaponBloodBrightnessDarkValue: "Тёмная кровь: {value}%"
+
+# Dynamic local light shadows
+PointShadowTab: "Локальные тени"
+PointShadowMode: "Динамические тени от источников света"
+PointShadowInterior: "Только в интерьерах"
+PointShadowEverywhere: "В интерьерах и экстерьерах"
+PointShadowResolution: "Разрешение граней карты теней"
+PointShadowLimit: "Максимальное число источников с тенями"
+PointShadowSoft: "Мягкие тени"
+PointShadowNote: "Экспериментальная функция. После включения из выключенного режима перезапустите игру. Требуется достаточное число текстурных слотов GPU. Высокое разрешение увеличивает нагрузку. Движущиеся тени могут обновляться с задержкой."

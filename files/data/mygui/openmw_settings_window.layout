@@ -471,6 +471,44 @@
                 </Widget>
             </Widget>
             <Widget type="TabItem">
+                <Property key="Caption" value=" #{OMWEngine:PointShadowTab} "/>
+                <Widget type="TextBox" skin="NormalText" position="8 8 580 20" align="Left Top"><Property key="Caption" value="#{OMWEngine:PointShadowMode}"/></Widget>
+                <Widget type="ComboBox" skin="MW_ComboBox" position="8 32 300 24" align="Left Top" name="PointShadowMode">
+                    <Property key="AddItem" value="#{Interface:Off}"/>
+                    <Property key="AddItem" value="#{OMWEngine:PointShadowInterior}"/>
+                    <Property key="AddItem" value="#{OMWEngine:PointShadowEverywhere}"/>
+                </Widget>
+                <Widget type="TextBox" skin="NormalText" position="8 68 580 20" align="Left Top"><Property key="Caption" value="#{OMWEngine:PointShadowResolution}"/></Widget>
+                <Widget type="ComboBox" skin="MW_ComboBox" position="8 92 300 24" align="Left Top" name="PointShadowResolution">
+                    <Property key="AddItem" value="1024"/>
+                    <Property key="AddItem" value="2048"/>
+                    <Property key="AddItem" value="4096"/>
+                </Widget>
+                <Widget type="TextBox" skin="NormalText" position="8 128 580 20" align="Left Top"><Property key="Caption" value="#{OMWEngine:PointShadowLimit}"/></Widget>
+                <Widget type="ComboBox" skin="MW_ComboBox" position="8 152 300 24" align="Left Top" name="PointShadowLimit">
+                    <Property key="AddItem" value="1"/>
+                    <Property key="AddItem" value="2"/>
+                    <Property key="AddItem" value="3"/>
+                    <Property key="AddItem" value="4"/>
+                </Widget>
+                <Widget type="HBox" position="8 190 550 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                        <UserString key="SettingCategory" value="Shadows"/>
+                        <UserString key="SettingName" value="point light soft shadows"/>
+                        <UserString key="SettingType" value="CheckButton"/>
+                    </Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:PointShadowSoft}"/>
+                    </Widget>
+                </Widget>
+                <Widget type="EditBox" skin="SandText" position="8 232 560 95" align="Top HStretch">
+                    <Property key="Caption" value="#{OMWEngine:PointShadowNote}"/>
+                    <Property key="MultiLine" value="true"/>
+                    <Property key="WordWrap" value="true"/>
+                    <Property key="Static" value="true"/>
+                </Widget>
+            </Widget>
+            <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:Preferences} "/>
                 <Widget type="Widget" position="4 4 352 54" align="Left Top HStretch">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 16" align="Left Top">

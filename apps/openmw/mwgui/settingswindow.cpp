@@ -316,6 +316,9 @@ namespace MWGui
         getWidget(mTerrainShadowsButton, "TerrainShadowsButton");
         getWidget(mObjectShadowsButton, "ObjectShadowsButton");
         getWidget(mShadowMapResolution, "ShadowMapResolution");
+        getWidget(mPointShadowMode, "PointShadowMode");
+        getWidget(mPointShadowResolution, "PointShadowResolution");
+        getWidget(mPointShadowLimit, "PointShadowLimit");
 
 #ifndef WIN32
         // hide gamma controls since it currently does not work under Linux
@@ -424,6 +427,10 @@ namespace MWGui
         updateMaxLightsComboBox(mMaxLights);
 
         updateShadowMapResolutionComboBox(mShadowMapResolution);
+        updatePointShadowWidgets();
+        mPointShadowMode->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onPointShadowModeChanged);
+        mPointShadowResolution->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onPointShadowResolutionChanged);
+        mPointShadowLimit->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onPointShadowLimitChanged);
 
         const Settings::WindowMode windowMode = Settings::video().mWindowMode;
         mWindowBorderButton->setEnabled(
@@ -796,6 +803,46 @@ namespace MWGui
         apply();
     }
 
+    void SettingsWindow::updatePointShadowWidgets()
+    {
+        const auto& shadows = Settings::shadows();
+        const auto& mode = shadows.mPointLightShadowMode.get();
+        mPointShadowMode->setIndexSelected(mode == "interior" ? 1 : mode == "all" ? 2 : 0);
+        const int resolution = shadows.mPointLightShadowResolution;
+        mPointShadowResolution->setIndexSelected(resolution == 1024 ? 0 : resolution == 4096 ? 2 : 1);
+        mPointShadowLimit->setIndexSelected(static_cast<size_t>(std::clamp(shadows.mPointLightShadowLimit.get(), 1, 4) - 1));
+    }
+
+    void SettingsWindow::onPointShadowModeChanged(MyGUI::ComboBox* sender, size_t pos)
+    {
+        if (pos >= 3)
+            return;
+        const auto previous = Settings::shadows().mPointLightShadowMode.get();
+        Settings::shadows().mPointLightShadowMode.set(pos == 0 ? "off" : pos == 1 ? "interior" : "all");
+        sender->setCaptionWithReplacing(sender->getItemNameAt(pos));
+        apply();
+        // Shader receiver resources are reserved only at startup if enabled.
+        if (previous == "off" && pos != 0)
+            MWBase::Environment::get().getWindowManager()->interactiveMessageBox(
+                "#{OMWEngine:ChangeRequiresRestart}", { "#{Interface:OK}" }, true);
+    }
+
+    void SettingsWindow::onPointShadowResolutionChanged(MyGUI::ComboBox*, size_t pos)
+    {
+        if (pos >= 3)
+            return;
+        Settings::shadows().mPointLightShadowResolution.set(pos == 0 ? 1024 : pos == 1 ? 2048 : 4096);
+        apply();
+    }
+
+    void SettingsWindow::onPointShadowLimitChanged(MyGUI::ComboBox*, size_t pos)
+    {
+        if (pos >= 4)
+            return;
+        Settings::shadows().mPointLightShadowLimit.set(static_cast<int>(pos + 1));
+        apply();
+    }
+
     void SettingsWindow::onResChange(int /*width*/, int /*height*/)
     {
         center();
@@ -1128,6 +1175,7 @@ namespace MWGui
 
     void SettingsWindow::onOpen()
     {
+        updatePointShadowWidgets();
         highlightCurrentResolution();
         updateControlsBox();
         updateLightSettings();

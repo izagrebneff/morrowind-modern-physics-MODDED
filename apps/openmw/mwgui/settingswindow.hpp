@@ -60,6 +60,9 @@ namespace MWGui
         MyGUI::Button* mTerrainShadowsButton;
         MyGUI::Button* mObjectShadowsButton;
         MyGUI::ComboBox* mShadowMapResolution;
+        MyGUI::ComboBox* mPointShadowMode;
+        MyGUI::ComboBox* mPointShadowResolution;
+        MyGUI::ComboBox* mPointShadowLimit;
 
         MyGUI::ComboBox* mPrimaryLanguage;
         MyGUI::ComboBox* mSecondaryLanguage;
@@ -88,6 +91,10 @@ namespace MWGui
         void onAnisotropyChanged(MyGUI::ComboBox* sender, size_t pos);
         void onShadowsButtonClicked(MyGUI::Widget* sender);
         void onShadowMapResolutionChanged(MyGUI::ComboBox* sender, size_t pos);
+        void onPointShadowModeChanged(MyGUI::ComboBox* sender, size_t pos);
+        void onPointShadowResolutionChanged(MyGUI::ComboBox* sender, size_t pos);
+        void onPointShadowLimitChanged(MyGUI::ComboBox* sender, size_t pos);
+        void updatePointShadowWidgets();
         void onSliderChangePosition(MyGUI::ScrollBar* scroller, size_t pos);
         void onButtonToggled(MyGUI::Widget* sender);
         void onResolutionSelected(MyGUI::ListBox* sender, size_t index);

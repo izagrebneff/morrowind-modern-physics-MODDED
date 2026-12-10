@@ -330,3 +330,13 @@ WeaponBloodBrightnessOrange: "Orange blood"
 WeaponBloodBrightnessOrangeValue: "Orange blood: {value}%"
 WeaponBloodBrightnessDark: "Dark blood"
 WeaponBloodBrightnessDarkValue: "Dark blood: {value}%"
+
+# Dynamic local light shadows
+PointShadowTab: "Local shadows"
+PointShadowMode: "Dynamic shadows from light sources"
+PointShadowInterior: "Interiors only"
+PointShadowEverywhere: "Interiors and exteriors"
+PointShadowResolution: "Cubemap face resolution"
+PointShadowLimit: "Maximum shadow-casting lights"
+PointShadowSoft: "Soft shadows"
+PointShadowNote: "Experimental feature. Restart the game after enabling from Off. Requires sufficient GPU texture units. Higher resolution increases GPU load. Moving shadows may update with a delay."
