@@ -260,6 +260,8 @@ namespace SceneUtil
         void setLightingMask(size_t mask);
         // Configure the experimental depth-only pass on the main scene root.
         void configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask);
+        void setPointShadowTextureUnit(int unit) { mPointShadowTextureUnit = unit; }
+        int getPointShadowTextureUnit() const { return mPointShadowTextureUnit; }
         bool getPointShadowsEnabled() const { return mPointShadowsEnabled; }
         int getPointShadowResolution() const { return mPointShadowResolution; }
         int getPointShadowLimit() const { return mPointShadowLimit; }
@@ -327,6 +329,7 @@ namespace SceneUtil
         std::map<std::pair<const osg::RefMatrix*, std::vector<int>>, osg::ref_ptr<osg::StateSet>> mLightListStateSets;
 
         size_t mLightingMask;
+        int mPointShadowTextureUnit = -1;
         bool mPointShadowsEnabled = false;
         int mPointShadowResolution = 2048;
         int mPointShadowLimit = 4;

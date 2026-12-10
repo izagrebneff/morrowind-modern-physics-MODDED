@@ -14,6 +14,42 @@ uniform float near;
 uniform vec2 screenRes;
 uniform vec3 gridSize;
 
+#if @pointShadowReceivers
+uniform int pointShadowCount;
+uniform mat4 pointShadowViewToWorld;
+uniform samplerCube pointShadowMap0;
+uniform vec3 pointShadowPosition0;
+uniform vec2 pointShadowRange0;
+uniform samplerCube pointShadowMap1;
+uniform vec3 pointShadowPosition1;
+uniform vec2 pointShadowRange1;
+uniform samplerCube pointShadowMap2;
+uniform vec3 pointShadowPosition2;
+uniform vec2 pointShadowRange2;
+uniform samplerCube pointShadowMap3;
+uniform vec3 pointShadowPosition3;
+uniform vec2 pointShadowRange3;
+float pointShadowCompare(samplerCube depthMap, vec3 delta, vec2 range) {
+    float z = max(max(abs(delta.x), abs(delta.y)), abs(delta.z));
+    if (z <= range.x || z >= range.y) return 1.0;
+    float receiver = range.y / (range.y - range.x) * (1.0 - range.x / z);
+    float bias = max(0.000002, range.x * 0.15 / (z * z));
+    return step(receiver - bias, textureCube(depthMap, delta).r);
+}
+float localShadow(PointLight light, vec3 viewPos) {
+    vec3 delta = (pointShadowViewToWorld * vec4(viewPos - light.position.xyz, 0.0)).xyz;
+    if (pointShadowCount > 0 && distance(light.position.xyz, pointShadowPosition0) < 0.01)
+        return pointShadowCompare(pointShadowMap0, delta, pointShadowRange0);
+    if (pointShadowCount > 1 && distance(light.position.xyz, pointShadowPosition1) < 0.01)
+        return pointShadowCompare(pointShadowMap1, delta, pointShadowRange1);
+    if (pointShadowCount > 2 && distance(light.position.xyz, pointShadowPosition2) < 0.01)
+        return pointShadowCompare(pointShadowMap2, delta, pointShadowRange2);
+    if (pointShadowCount > 3 && distance(light.position.xyz, pointShadowPosition3) < 0.01)
+        return pointShadowCompare(pointShadowMap3, delta, pointShadowRange3);
+    return 1.0;
+}
+#endif
+
 void doLighting(vec2 screenCoord, vec3 viewPos, vec3 viewNormal, float shininess, float shadowing, out vec3 diffuseLight, out vec3 ambientLight, out vec3 specularLight) {
     vec3 viewDir = normalize(viewPos);
     shininess = max(shininess, 1e-4);
@@ -45,6 +81,11 @@ void doLighting(vec2 screenCoord, vec3 viewPos, vec3 viewNormal, float shininess
         );
 #endif
 
+#if @pointShadowReceivers
+        float visibility = localShadow(light, viewPos);
+        light.diffuse *= visibility;
+        light.specular *= visibility;
+#endif
         calcPointLighting(light, viewDir, viewPos, viewNormal, shininess, diffuseLight, ambientLight, specularLight);
     }
 }
@@ -63,6 +104,9 @@ vec3 doSpecularLighting(vec2 screenCoord, vec3 viewPos, vec3 viewNormal) {
         float lightDistance = length(lightPos);
         vec3 lightDir = lightPos / lightDistance;
         float attenuation = calcAttenuation(light, lightDistance) * clusterFade(viewPos, light.radius);
+        #if @pointShadowReceivers
+        attenuation *= localShadow(light, viewPos);
+        #endif
         specular += light.specular.xyz * specularIntensity(viewNormal, viewDir, shininess, lightDir) * attenuation;
     }
 

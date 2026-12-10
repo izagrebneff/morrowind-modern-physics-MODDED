@@ -88,6 +88,7 @@ namespace Shader
             SkyTexture,
             ShadowMaps,
             MeleeBloodTextures,
+            PointShadowMaps,
             SLOT_COUNT
         };
 

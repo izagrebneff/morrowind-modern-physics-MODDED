@@ -855,6 +855,9 @@ namespace Shader
             case Slot::ShadowMaps:
                 slotDescr = "shadow maps";
                 break;
+            case Slot::PointShadowMaps:
+                slotDescr = "point light shadow maps";
+                break;
             case Slot::MeleeBloodTextures:
                 slotDescr = "melee blood textures";
                 break;
@@ -889,6 +892,7 @@ namespace Shader
     {
         return {
             { "forcePPL", "0" },
+            { "pointShadowReceivers", "0" },
             { "clamp", "1" },
             { "preLightEnv", "0" },
             { "radialFog", "0" },

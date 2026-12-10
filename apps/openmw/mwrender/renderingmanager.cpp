@@ -259,7 +259,20 @@ namespace MWRender
         for (const auto& [key, value] : mAppliedShadowDefines)
             globalDefines[key] = value;
 
-        globalDefines["forcePPL"] = Settings::shaders().mForcePerPixelLighting ? "1" : "0";
+        auto& pointShaderManager = mResourceSystem->getSceneManager()->getShaderManager();
+        // Only compile the experimental receiver when explicitly enabled at startup.
+        if (Settings::shadows().mPointLightShadowMode != "off" && pointShaderManager.getAvailableTextureUnits() >= 20)
+            sceneRoot->setPointShadowTextureUnit(pointShaderManager.reserveGlobalTextureUnits(
+                Shader::ShaderManager::Slot::PointShadowMaps, 4));
+        if (sceneRoot->getPointShadowTextureUnit() >= 0)
+        {
+            for (int i = 0; i < 4; ++i)
+                mRootNode->getOrCreateStateSet()->addUniform(new osg::Uniform(
+                    ("pointShadowMap" + std::to_string(i)).c_str(), sceneRoot->getPointShadowTextureUnit() + i));
+            mRootNode->getOrCreateStateSet()->addUniform(new osg::Uniform("pointShadowCount", 0));
+        }
+        globalDefines["pointShadowReceivers"] = sceneRoot->getPointShadowTextureUnit() >= 0 ? "1" : "0";
+        globalDefines["forcePPL"] = (Settings::shaders().mForcePerPixelLighting || sceneRoot->getPointShadowTextureUnit() >= 0) ? "1" : "0";
         globalDefines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
         globalDefines["preLightEnv"] = Settings::shaders().mApplyLightingToEnvironmentMaps ? "1" : "0";
         globalDefines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
@@ -1447,7 +1460,7 @@ namespace MWRender
                 mViewer->stopThreading();
 
                 auto defines = mResourceSystem->getSceneManager()->getShaderManager().getGlobalDefines();
-                defines["forcePPL"] = Settings::shaders().mForcePerPixelLighting ? "1" : "0";
+                defines["forcePPL"] = (Settings::shaders().mForcePerPixelLighting || mSceneRoot->getPointShadowTextureUnit() >= 0) ? "1" : "0";
                 defines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
                 defines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
                 mResourceSystem->getSceneManager()->getShaderManager().setGlobalDefines(defines);
