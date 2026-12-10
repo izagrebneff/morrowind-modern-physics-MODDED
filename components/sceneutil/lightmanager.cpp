@@ -4,6 +4,8 @@
 #include <cstring>
 
 #include <osgUtil/CullVisitor>
+#include <osg/Program>
+#include <osg/Shader>
 
 #include <components/debug/debuglog.hpp>
 #include <components/misc/constants.hpp>
@@ -142,6 +144,29 @@ namespace SceneUtil
     {
     }
 
+    namespace
+    {
+        // Cull only the children of the light root. Do not visit the root callback,
+        // register lights again, or enter other pre-render cameras.
+        class PointShadowCasterCallback : public osg::NodeCallback
+        {
+        public:
+            PointShadowCasterCallback(LightManager* root, unsigned int mask)
+                : mRoot(root), mMask(mask) {}
+            void operator()(osg::Node*, osg::NodeVisitor* nv) override
+            {
+                const auto oldMask = nv->getTraversalMask();
+                nv->setTraversalMask(oldMask & mMask);
+                if (mRoot.valid())
+                    mRoot->osg::Group::traverse(*nv);
+                nv->setTraversalMask(oldMask);
+            }
+        private:
+            osg::observer_ptr<LightManager> mRoot;
+            unsigned int mMask;
+        };
+    }
+
     void LightManagerCullCallback::operator()(LightManager* node, osgUtil::CullVisitor* cv)
     {
         if (!(cv->getTraversalMask() & node->getLightingMask()))
@@ -154,6 +179,47 @@ namespace SceneUtil
         const size_t frameId = frame % 2;
 
         auto& cache = mCache[cv->getCurrentCamera()];
+
+        // Experimental opaque depth pass only; receivers are not connected yet.
+        // Restrict it to the main scene camera and keep resources per frame parity.
+        if (node->getPointShadowsEnabled() && cv->getCurrentCamera()->getName() == Constants::SceneCamera)
+        {
+            auto& maps = cache.mPointShadowMaps[frameId];
+            const osg::Vec3f eye(osg::Matrix::inverse(*cv->getCurrentRenderStage()->getInitialViewMatrix()).getTrans());
+            const auto candidates = node->selectPointShadowCandidates(
+                eye, frame, static_cast<size_t>(node->getPointShadowLimit()));
+            const int resolution = node->getPointShadowResolution();
+            if (!maps.empty() && maps.front()->getResolution() != resolution)
+                maps.clear();
+            while (maps.size() < candidates.size())
+            {
+                auto map = std::make_unique<PointShadowMap>(resolution);
+                // Compatibility depth shader: no sampling of scene or shadow textures.
+                osg::ref_ptr<osg::Program> program = new osg::Program;
+                program->addShader(new osg::Shader(osg::Shader::VERTEX,
+                    "#version 120\nvoid main() { gl_Position = ftransform(); }\n"));
+                program->addShader(new osg::Shader(osg::Shader::FRAGMENT,
+                    "#version 120\nvoid main() { }\n"));
+                for (unsigned int face = 0; face < 6; ++face)
+                    map->getCamera(face)->getOrCreateStateSet()->setAttributeAndModes(
+                        program, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+                maps.push_back(std::move(map));
+            }
+            for (size_t i = 0; i < candidates.size(); ++i)
+            {
+                auto& map = *maps[i];
+                if (!map.configure(candidates[i].mWorldPosition, candidates[i].mRadius))
+                    continue;
+                map.setEnabled(true);
+                for (unsigned int face = 0; face < 6; ++face)
+                {
+                    auto* camera = map.getCamera(face);
+                    camera->setRenderOrder(osg::Camera::PRE_RENDER, static_cast<int>(i * 6 + face));
+                    camera->setCullCallback(new PointShadowCasterCallback(node, node->getPointShadowCasterMask()));
+                    camera->accept(*cv);
+                }
+            }
+        }
 
         float clusterFar = node->getPointLightFadeEnd();
 
@@ -489,6 +555,14 @@ namespace SceneUtil
     void LightManager::setLightingMask(size_t mask)
     {
         mLightingMask = mask;
+    }
+
+    void LightManager::configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask)
+    {
+        mPointShadowsEnabled = enabled;
+        mPointShadowResolution = resolution;
+        mPointShadowLimit = limit;
+        mPointShadowCasterMask = casterMask;
     }
 
     size_t LightManager::getLightingMask() const

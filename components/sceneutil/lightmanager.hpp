@@ -17,6 +17,7 @@
 #include <components/resource/resourcesystem.hpp>
 #include <components/sceneutil/clusteredlighting.hpp>
 #include <components/sceneutil/nodecallback.hpp>
+#include <components/sceneutil/pointshadowmap.hpp>
 
 namespace SceneUtil
 {
@@ -257,6 +258,12 @@ namespace SceneUtil
         /// If you have some views that do not require lighting, then set the Camera's cull mask to not include
         /// the lightingMask for a much faster cull and rendering.
         void setLightingMask(size_t mask);
+        // Configure the experimental depth-only pass on the main scene root.
+        void configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask);
+        bool getPointShadowsEnabled() const { return mPointShadowsEnabled; }
+        int getPointShadowResolution() const { return mPointShadowResolution; }
+        int getPointShadowLimit() const { return mPointShadowLimit; }
+        unsigned int getPointShadowCasterMask() const { return mPointShadowCasterMask; }
         size_t getLightingMask() const;
 
         /// Internal use only, called automatically by the LightManager's UpdateCallback
@@ -320,6 +327,10 @@ namespace SceneUtil
         std::map<std::pair<const osg::RefMatrix*, std::vector<int>>, osg::ref_ptr<osg::StateSet>> mLightListStateSets;
 
         size_t mLightingMask;
+        bool mPointShadowsEnabled = false;
+        int mPointShadowResolution = 2048;
+        int mPointShadowLimit = 4;
+        unsigned int mPointShadowCasterMask = 0;
 
         osg::ref_ptr<Light> mSun;
 
@@ -361,6 +372,7 @@ namespace SceneUtil
             DoubleBuffer<osg::ref_ptr<osg::DispatchCompute>> mCullComputeNode;
             osg::ref_ptr<osg::ShaderStorageBufferBinding> mClusterSSBB;
 
+            DoubleBuffer<std::vector<std::unique_ptr<PointShadowMap>>> mPointShadowMaps;
             float mClusterFar = 1.f;
             size_t mLastFrameNumber = 0;
         };

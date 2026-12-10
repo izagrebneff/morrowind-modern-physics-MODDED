@@ -4,6 +4,9 @@
 #include <cmath>
 #include <stdexcept>
 #include <osg/Matrix>
+#include <osg/ClipControl>
+#include <osg/Depth>
+#include <osg/ColorMask>
 #include <osg/Viewport>
 
 namespace SceneUtil
@@ -36,6 +39,14 @@ namespace SceneUtil
             camera->setViewport(0, 0, resolution, resolution);
             camera->setClearMask(GL_DEPTH_BUFFER_BIT);
             camera->setClearDepth(1.0);
+            auto* state = camera->getOrCreateStateSet();
+            const auto flags = osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE;
+            state->setAttributeAndModes(new osg::Depth(osg::Depth::LESS, 0.0, 1.0, true), flags);
+            state->setAttribute(new osg::ClipControl(osg::ClipControl::LOWER_LEFT,
+                osg::ClipControl::NEGATIVE_ONE_TO_ONE), flags);
+            state->setAttribute(new osg::ColorMask(false, false, false, false), flags);
+            state->setMode(GL_CULL_FACE, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+            state->setMode(GL_BLEND, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
             camera->setDrawBuffer(GL_NONE);
             camera->setReadBuffer(GL_NONE);
             camera->setComputeNearFarMode(osg::CullSettings::DO_NOT_COMPUTE_NEAR_FAR);

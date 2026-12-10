@@ -243,6 +243,8 @@ namespace MWRender
 
         sceneRoot->setLightingMask(Mask_Lighting);
         mSceneRoot = sceneRoot;
+        sceneRoot->configurePointShadows(false, Settings::shadows().mPointLightShadowResolution,
+            Settings::shadows().mPointLightShadowLimit, Mask_Object | Mask_Static | Mask_Terrain | Mask_Actor | Mask_Player);
         sceneRoot->setNodeMask(Mask_Scene);
         sceneRoot->setName("Scene Root");
 
@@ -649,6 +651,10 @@ namespace MWRender
     void RenderingManager::setSkyEnabled(bool enabled)
     {
         mSky->setEnabled(enabled);
+        const std::string& pointMode = Settings::shadows().mPointLightShadowMode;
+        mSceneRoot->configurePointShadows(pointMode == "all" || (pointMode == "interior" && !enabled),
+            Settings::shadows().mPointLightShadowResolution, Settings::shadows().mPointLightShadowLimit,
+            Mask_Object | Mask_Static | Mask_Terrain | Mask_Actor | Mask_Player);
         if (enabled)
             mShadowManager->enableOutdoorMode();
         else
@@ -1484,6 +1490,13 @@ namespace MWRender
 
                 if (!lightManagersUpdated)
                     mViewer->getSceneData()->accept(visitor);
+            }
+            else if (it->first == "Shadows" && it->second.find("point light ") == 0)
+            {
+                const std::string& pointMode = Settings::shadows().mPointLightShadowMode;
+                mSceneRoot->configurePointShadows(pointMode == "all" || (pointMode == "interior" && !mSky->isEnabled()),
+                    Settings::shadows().mPointLightShadowResolution, Settings::shadows().mPointLightShadowLimit,
+                    Mask_Object | Mask_Static | Mask_Terrain | Mask_Actor | Mask_Player);
             }
             else if (it->first == "Shadows")
             {
