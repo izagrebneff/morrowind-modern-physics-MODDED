@@ -229,6 +229,19 @@ namespace SceneUtil
             bool mCulled = false;
         };
 
+        // Value-only snapshot for future local shadow passes; no scene graph pointers retained.
+        struct PointShadowCandidate
+        {
+            int mId;
+            osg::Vec3f mWorldPosition;
+            float mRadius;
+            float mPriority;
+        };
+
+        // Call after light registration on the scene traversal thread, before the next update.
+        std::vector<PointShadowCandidate> selectPointShadowCandidates(
+            const osg::Vec3f& eye, size_t frameNum, size_t limit) const;
+
         using LightList = std::vector<const LightSourceViewBound*>;
         using SupportedMethods = std::array<bool, 3>;
 

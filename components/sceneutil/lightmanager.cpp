@@ -517,6 +517,44 @@ namespace SceneUtil
         mLights.push_back(l);
     }
 
+    std::vector<LightManager::PointShadowCandidate> LightManager::selectPointShadowCandidates(
+        const osg::Vec3f& eye, size_t frameNum, size_t limit) const
+    {
+        std::vector<PointShadowCandidate> candidates;
+        if (limit == 0)
+            return candidates;
+        candidates.reserve(mLights.size());
+        for (const auto& transform : mLights)
+        {
+            auto* source = transform.mLightSource;
+            if (source->getEmpty())
+                continue;
+            const float radius = source->getRadius() * mPointLightRadiusMultiplier;
+            if (!(radius > 0.f))
+                continue;
+            const osg::Vec3f position = transform.mWorldMatrix.getTrans();
+            const float distanceSquared = (position - eye).length2();
+            if (mPointLightFadeEnd > 0.f && distanceSquared > mPointLightFadeEnd * mPointLightFadeEnd)
+                continue;
+            const auto& color = source->getLight(frameNum)->getDiffuse();
+            const float brightness = std::max({ color.r(), color.g(), color.b(), 0.f });
+            if (!(brightness > 0.f))
+                continue;
+            const float priority = brightness * radius * radius / std::max(distanceSquared, 1.f);
+            if (!(priority > 0.f))
+                continue;
+            candidates.push_back({ source->getId(), position, radius, priority });
+        }
+        std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+            if (a.mPriority != b.mPriority)
+                return a.mPriority > b.mPriority;
+            return a.mId < b.mId;
+        });
+        if (candidates.size() > limit)
+            candidates.resize(limit);
+        return candidates;
+    }
+
     void LightManager::setSunlight(osg::ref_ptr<Light> sun)
     {
         mSun = sun;

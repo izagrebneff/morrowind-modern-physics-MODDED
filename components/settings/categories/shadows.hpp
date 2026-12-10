@@ -42,6 +42,15 @@ namespace Settings
         SettingValue<bool> mTerrainShadows{ mIndex, "Shadows", "terrain shadows" };
         SettingValue<bool> mObjectShadows{ mIndex, "Shadows", "object shadows" };
         SettingValue<bool> mEnableIndoorShadows{ mIndex, "Shadows", "enable indoor shadows" };
+
+        // Experimental local-light shadow settings; independent of directional shadows.
+        SettingValue<std::string> mPointLightShadowMode{ mIndex, "Shadows", "point light shadow mode",
+            makeEnumSanitizerString({ "off", "interior", "all" }) };
+        SettingValue<int> mPointLightShadowResolution{ mIndex, "Shadows", "point light shadow resolution",
+            makeEnumSanitizerInt({ 1024, 2048, 4096 }) };
+        SettingValue<int> mPointLightShadowLimit{ mIndex, "Shadows", "point light shadow limit",
+            makeClampSanitizerInt(1, 8) };
+        SettingValue<bool> mPointLightSoftShadows{ mIndex, "Shadows", "point light soft shadows" };
     };
 }
 
