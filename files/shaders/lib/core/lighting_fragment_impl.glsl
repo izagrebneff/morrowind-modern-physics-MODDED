@@ -16,6 +16,8 @@ uniform vec3 gridSize;
 
 #if @pointShadowReceivers
 uniform int pointShadowCount;
+uniform bool pointShadowSoft;
+uniform float pointShadowTexelSize;
 uniform mat4 pointShadowViewToWorld;
 uniform samplerCube pointShadowMap0;
 uniform vec3 pointShadowPosition0;
@@ -34,7 +36,31 @@ float pointShadowCompare(samplerCube depthMap, vec3 delta, vec2 range) {
     if (z <= range.x || z >= range.y) return 1.0;
     float receiver = range.y / (range.y - range.x) * (1.0 - range.x / z);
     float bias = max(0.000002, range.x * 0.15 / (z * z));
-    return step(receiver - bias, textureCube(depthMap, delta).r);
+    if (!pointShadowSoft)
+        return step(receiver - bias, textureCube(depthMap, delta).r);
+
+    // Filter in angular space, not in face UVs, so taps can cross cube seams.
+    vec3 dir = normalize(delta);
+    vec3 axis = abs(dir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    vec3 tangent = normalize(cross(axis, dir));
+    vec3 bitangent = cross(dir, tangent);
+    float angularStep = 3.0 * pointShadowTexelSize;
+    float sum = 0.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            vec3 tap = normalize(dir + angularStep * (float(x) * tangent + float(y) * bitangent));
+            // Cubemap stores perspective depth along its dominant axis, not radial distance.
+            float tapZ = length(delta) * max(max(abs(tap.x), abs(tap.y)), abs(tap.z));
+            if (tapZ <= range.x || tapZ >= range.y) {
+                sum += 1.0;
+                continue;
+            }
+            float tapDepth = range.y / (range.y - range.x) * (1.0 - range.x / tapZ);
+            float tapBias = max(0.000002, range.x * 0.15 / (tapZ * tapZ));
+            sum += step(tapDepth - tapBias, textureCube(depthMap, tap).r);
+        }
+    }
+    return sum / 9.0;
 }
 float localShadow(PointLight light, vec3 viewPos) {
     vec3 delta = (pointShadowViewToWorld * vec4(viewPos - light.position.xyz, 0.0)).xyz;

@@ -259,9 +259,10 @@ namespace SceneUtil
         /// the lightingMask for a much faster cull and rendering.
         void setLightingMask(size_t mask);
         // Configure the experimental depth-only pass on the main scene root.
-        void configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask);
+        void configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask, bool soft);
         void setPointShadowTextureUnit(int unit) { mPointShadowTextureUnit = unit; }
         int getPointShadowTextureUnit() const { return mPointShadowTextureUnit; }
+        bool getPointShadowSoft() const { return mPointShadowSoft; }
         bool getPointShadowsEnabled() const { return mPointShadowsEnabled; }
         int getPointShadowResolution() const { return mPointShadowResolution; }
         int getPointShadowLimit() const { return mPointShadowLimit; }
@@ -330,6 +331,7 @@ namespace SceneUtil
 
         size_t mLightingMask;
         int mPointShadowTextureUnit = -1;
+        bool mPointShadowSoft = true;
         bool mPointShadowsEnabled = false;
         int mPointShadowResolution = 2048;
         int mPointShadowLimit = 4;

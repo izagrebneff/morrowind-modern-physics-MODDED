@@ -180,11 +180,19 @@ namespace SceneUtil
 
         auto& cache = mCache[cv->getCurrentCamera()];
 
-        osg::ref_ptr<osg::StateSet> pointShadowState = new osg::StateSet;
+        osg::ref_ptr<osg::StateSet> pointShadowState;
+        if (node->getPointShadowTextureUnit() >= 0)
+            pointShadowState = new osg::StateSet;
         int shadowCount = 0;
         const int baseUnit = node->getPointShadowTextureUnit();
         const osg::Matrix viewToWorld = osg::Matrix::inverse(*cv->getCurrentRenderStage()->getInitialViewMatrix());
-        pointShadowState->addUniform(new osg::Uniform("pointShadowViewToWorld", osg::Matrixf(viewToWorld)));
+        if (pointShadowState)
+        {
+            pointShadowState->addUniform(new osg::Uniform("pointShadowViewToWorld", osg::Matrixf(viewToWorld)));
+            pointShadowState->addUniform(new osg::Uniform("pointShadowSoft", node->getPointShadowSoft()));
+            pointShadowState->addUniform(new osg::Uniform("pointShadowTexelSize",
+                1.f / static_cast<float>(node->getPointShadowResolution())));
+        }
         // Experimental opaque depth pass and fragment receivers.
         // Restrict it to the main scene camera and keep resources per frame parity.
         if (baseUnit >= 0 && node->getPointShadowsEnabled() && cv->getCurrentCamera()->getName() == Constants::SceneCamera)
@@ -236,7 +244,8 @@ namespace SceneUtil
         for (int i = shadowCount; i < 4; ++i)
             if (baseUnit >= 0)
                 pointShadowState->addUniform(new osg::Uniform(("pointShadowMap" + std::to_string(i)).c_str(), baseUnit));
-        pointShadowState->addUniform(new osg::Uniform("pointShadowCount", shadowCount));
+        if (pointShadowState)
+            pointShadowState->addUniform(new osg::Uniform("pointShadowCount", shadowCount));
 
         float clusterFar = node->getPointLightFadeEnd();
 
@@ -428,9 +437,11 @@ namespace SceneUtil
             cache.mClusterComputeNode[frameId]->accept(*cv);
         if (node->getClusteredLighting())
             cache.mCullComputeNode[frameId]->accept(*cv);
-        cv->pushStateSet(pointShadowState);
+        if (pointShadowState)
+            cv->pushStateSet(pointShadowState);
         traverse(node, cv);
-        cv->popStateSet();
+        if (pointShadowState)
+            cv->popStateSet();
         cv->popStateSet();
 
         if (node->getPPLightsBuffer() && cv->getCurrentCamera()->getName() == Constants::SceneCamera)
@@ -576,12 +587,13 @@ namespace SceneUtil
         mLightingMask = mask;
     }
 
-    void LightManager::configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask)
+    void LightManager::configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask, bool soft)
     {
         mPointShadowsEnabled = enabled;
         mPointShadowResolution = resolution;
         mPointShadowLimit = limit;
         mPointShadowCasterMask = casterMask;
+        mPointShadowSoft = soft;
     }
 
     size_t LightManager::getLightingMask() const
