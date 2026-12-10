@@ -1030,6 +1030,7 @@ namespace MWRender
     void NpcAnimation::showWeapons(bool showWeapon)
     {
         mShowWeapons = showWeapon;
+        if (!showWeapon) { clearWeaponBlood(); mBloodWeapon = MWWorld::ConstPtr(); }
         mAmmunition.reset();
         if (showWeapon)
         {
@@ -1037,6 +1038,11 @@ namespace MWRender
             MWWorld::ConstContainerStoreIterator weapon = inv.getSlot(MWWorld::InventoryStore::Slot_CarriedRight);
             if (weapon != inv.end())
             {
+                const MWWorld::ConstPtr currentWeapon = *weapon;
+                if (currentWeapon != mBloodWeapon)
+                    clearWeaponBlood();
+                mBloodWeapon = currentWeapon;
+                if (!mWeaponBloodMarks.empty()) mMeleeBloodRestored = false;
                 osg::Vec4f glowColor = weapon->getClass().getEnchantmentColor(*weapon);
                 const VFS::Path::Normalized mesh = weapon->getClass().getCorrectedModel(*weapon);
                 addOrReplaceIndividualPart(ESM::PRT_Weapon, MWWorld::InventoryStore::Slot_CarriedRight, 1, mesh,
@@ -1054,7 +1060,11 @@ namespace MWRender
                 }
             }
             else
+            {
+                clearWeaponBlood();
+                mBloodWeapon = MWWorld::ConstPtr();
                 removeIndividualPart(ESM::PRT_Weapon);
+            }
         }
         else
         {

@@ -4,6 +4,16 @@ endif()
 
 set(BUILTIN_DATA_FILES
     modernphysics/impactsounds.yaml
+    textures/brutal_dm/blood/weapon/weapon_blood_01.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_02.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_03.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_04.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_05.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_06.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_07.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_08.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_09.dds
+    textures/brutal_dm/blood/weapon/weapon_blood_10.dds
     textures/brutal_dm/blood/blade_01.dds
     textures/brutal_dm/blood/blade_02.dds
     textures/brutal_dm/blood/blade_03.dds

@@ -239,6 +239,7 @@ namespace MWRender
         };
         std::vector<MeleeBloodMaterial> mMeleeBloodMaterials;
         bool mMeleeBloodRestored = false;
+        std::vector<std::pair<unsigned, std::string>> mWeaponBloodMarks;
         bool restoreMeleeBlood();
         static osg::Texture2D* getMeleeBloodTexture(Resource::ResourceSystem* resources, unsigned style);
         static osg::Texture2D* getMeleeBloodArray(Resource::ResourceSystem* resources);
@@ -500,6 +501,8 @@ namespace MWRender
         /// For ragdolls: where a bone is (world matrix), and putting it somewhere. Only bones no animation drives
         /// stay where they're put (see stopAllAnimations).
         std::optional<osg::Matrixf> getBoneWorldMatrix(std::string_view bone) const;
+        void addWeaponBlood(std::string_view color);
+        void clearWeaponBlood();
         bool addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,
             std::string_view kind, bool power);
         bool projectMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,

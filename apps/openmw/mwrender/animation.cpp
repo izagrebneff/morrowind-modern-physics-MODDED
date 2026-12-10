@@ -1649,7 +1649,7 @@ namespace MWRender
             bool newest = false;
         };
 
-        osg::Vec3f meleeBloodPigment(std::string_view color)
+        osg::Vec3f meleeBloodPigment(std::string_view color, bool weapon = false)
         {
             if (color == "magic_fire") return osg::Vec3f(.055f,.028f,.018f);
             if (color == "magic_frost") return osg::Vec3f(.76f,.88f,.98f);
@@ -1657,12 +1657,12 @@ namespace MWRender
             if (color == "magic_poison") return osg::Vec3f(.29f,.56f,.075f);
             if (color == "magic_damage") return osg::Vec3f(.30f,.10f,.42f);
             const auto& cfg = Settings::modernPhysics();
-            int value = static_cast<int>(cfg.mBloodBrightnessRed);
-            if (color == "tx_blood_green.dds") value = static_cast<int>(cfg.mBloodBrightnessGreen);
-            if (color == "tx_blood_blue.dds") value = static_cast<int>(cfg.mBloodBrightnessBlue);
-            if (color == "tx_blood_gold.dds") value = static_cast<int>(cfg.mBloodBrightnessGold);
-            if (color == "tx_blood_orange.dds") value = static_cast<int>(cfg.mBloodBrightnessOrange);
-            if (color == "tx_blood_dark.dds") value = static_cast<int>(cfg.mBloodBrightnessDark);
+            int value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessRed) : static_cast<int>(cfg.mBloodBrightnessRed));
+            if (color == "tx_blood_green.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessGreen) : static_cast<int>(cfg.mBloodBrightnessGreen));
+            if (color == "tx_blood_blue.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessBlue) : static_cast<int>(cfg.mBloodBrightnessBlue));
+            if (color == "tx_blood_gold.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessGold) : static_cast<int>(cfg.mBloodBrightnessGold));
+            if (color == "tx_blood_orange.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessOrange) : static_cast<int>(cfg.mBloodBrightnessOrange));
+            if (color == "tx_blood_dark.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessDark) : static_cast<int>(cfg.mBloodBrightnessDark));
             const float brightness = std::clamp(value, 0, 100) / 100.f;
             if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f) * brightness;
             if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f) * brightness;
@@ -1772,7 +1772,7 @@ namespace MWRender
 
     osg::Texture2D* Animation::getMeleeBloodTexture(Resource::ResourceSystem* resources, unsigned style)
     {
-        if (style >= 70) return nullptr;
+        if (style >= 80) return nullptr;
         static std::map<unsigned, osg::ref_ptr<osg::Texture2D>> textures;
         static std::set<unsigned> missing;
         if (missing.count(style)) return nullptr;
@@ -1791,6 +1791,12 @@ namespace MWRender
                 filename = "textures/brutal_dm/model_blood_" + std::to_string(style+1) + ".png";
             else if (style < 35)
                 filename = "textures/brutal_dm/magic_" + std::string(magicNames[(style-20)/3]) + "_" + std::to_string((style-20)%3+1) + ".png";
+            else if (style >= 70)
+            {
+                const unsigned index = style - 69;
+                filename = "textures/brutal_dm/blood/weapon/weapon_blood_" + std::string(index < 10 ? "0" : "")
+                    + std::to_string(index) + ".dds";
+            }
             else
             {
                 const char* category = style < 45 ? "blade" : style < 55 ? "blunt" : style < 60 ? "pierce" : "unarmed";
@@ -1825,12 +1831,12 @@ namespace MWRender
         if (atlas) return atlas.get();
         const int quality = std::clamp(static_cast<int>(Settings::modernPhysics().mBloodTextureQuality), 0, 3);
         const int tile = 256 << std::min(quality, 2);
-        constexpr int cols = 8, rows = 9, pad = 2;
+        constexpr int cols = 8, rows = 10, pad = 2;
         const auto started = std::chrono::steady_clock::now();
         osg::ref_ptr<osg::Image> image = new osg::Image;
         image->allocateImage(cols*tile, rows*tile, 1, GL_RGBA, GL_UNSIGNED_BYTE);
         std::memset(image->data(), 0, static_cast<std::size_t>(cols)*rows*tile*tile*4);
-        for (unsigned style=0; style<70; ++style)
+        for (unsigned style=0; style<80; ++style)
         {
             auto* texture = getMeleeBloodTexture(resources, style);
             const auto* src = texture ? texture->getImage() : nullptr;
@@ -1878,7 +1884,7 @@ namespace MWRender
 
     void Animation::preloadMeleeBlood(Resource::ResourceSystem* resources)
     {
-        if (!Settings::modernPhysics().mBloodDecals) return;
+        if (!Settings::modernPhysics().mBloodDecals && !Settings::modernPhysics().mWeaponBlood) return;
         try
         {
             auto* array = getMeleeBloodArray(resources);
@@ -1893,7 +1899,7 @@ namespace MWRender
 
     void Animation::prewarmMeleeBloodPrograms()
     {
-        if (!Settings::modernPhysics().mBloodDecals || mPtr.isEmpty()
+        if ((!Settings::modernPhysics().mBloodDecals && !Settings::modernPhysics().mWeaponBlood) || mPtr.isEmpty()
             || !mPtr.getClass().isActor() || !mObjectRoot) return;
         try
         {
@@ -1902,7 +1908,7 @@ namespace MWRender
             {
                 for (int part=0; part<ESM::PRT_Count; ++part)
                 {
-                    if (part==ESM::PRT_Weapon || part==ESM::PRT_Shield || part==ESM::PRT_Hair) continue;
+                    if (part==ESM::PRT_Shield || part==ESM::PRT_Hair) continue;
                     if (const auto* holder=npc->getPart(static_cast<ESM::PartReferenceType>(part)))
                     {
                         SurfacesVisitor visitor(surfaces,part,{});
@@ -1950,6 +1956,28 @@ namespace MWRender
         }
     }
 
+    void Animation::addWeaponBlood(std::string_view color)
+    {
+        const auto& cfg = Settings::modernPhysics();
+        if (!cfg.mWeaponBlood || !getWeaponsShown() || color == "none"
+            || color == "tx_blood_white.dds" || color == "tx_blood_energy.dds")
+            return;
+        static thread_local std::mt19937 rng(std::random_device{}());
+        if (std::uniform_int_distribution<int>(1,100)(rng) > std::clamp(static_cast<int>(cfg.mWeaponBloodChance),0,100))
+            return;
+        mWeaponBloodMarks.emplace_back(std::uniform_int_distribution<unsigned>(70,79)(rng), std::string(color));
+        const auto limit = static_cast<std::size_t>(std::clamp(static_cast<int>(cfg.mWeaponBloodLimit),1,12));
+        while (mWeaponBloodMarks.size() > limit) mWeaponBloodMarks.erase(mWeaponBloodMarks.begin());
+        mMeleeBloodRestored = false;
+    }
+
+    void Animation::clearWeaponBlood()
+    {
+        if (mWeaponBloodMarks.empty()) return;
+        mWeaponBloodMarks.clear();
+        mMeleeBloodRestored = false;
+    }
+
     bool Animation::restoreMeleeBlood()
     {
         mMeleeBloodRestored = true;
@@ -1960,7 +1988,7 @@ namespace MWRender
         mMeleeBloodMaterials.clear();
         if (mPtr.isEmpty() || !mPtr.getClass().isActor() || !mObjectRoot) return false;
         const auto& records = mPtr.getRefData().mMeleeBloodRecords;
-        if (records.empty()) return false;
+        if (records.empty() && mWeaponBloodMarks.empty()) return false;
         bool newestApplied = false;
         try
         {
@@ -1969,7 +1997,8 @@ namespace MWRender
             {
                 for (int part = 0; part < ESM::PRT_Count; ++part)
                 {
-                    if (part == ESM::PRT_Weapon || part == ESM::PRT_Shield || part == ESM::PRT_Hair) continue;
+                    if (part == ESM::PRT_Shield || part == ESM::PRT_Hair) continue;
+                    if (part == ESM::PRT_Weapon && mWeaponBloodMarks.empty()) continue;
                     if (const auto* holder = npc->getPart(static_cast<ESM::PartReferenceType>(part)))
                     {
                         SurfacesVisitor visitor(surfaces, part, {});
@@ -2015,6 +2044,38 @@ namespace MWRender
                 if (wounds.size() >= 12) wounds.erase(wounds.begin());
                 wounds.push_back(*wound);
             }
+            if (Settings::modernPhysics().mWeaponBlood && getWeaponsShown())
+                for (auto& surface : surfaces)
+                {
+                    if (surface.part != ESM::PRT_Weapon || mWeaponBloodMarks.empty()) continue;
+                    const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray());
+                    if (!vertices || vertices->empty()) continue;
+                    osg::BoundingBox bounds;
+                    for (const auto& p : *vertices) bounds.expandBy(p);
+                    const osg::Vec3f lo(bounds.xMin(),bounds.yMin(),bounds.zMin());
+                    const osg::Vec3f hi(bounds.xMax(),bounds.yMax(),bounds.zMax());
+                    const osg::Vec3f span = hi-lo;
+                    std::array<int,3> axes{0,1,2};
+                    std::sort(axes.begin(),axes.end(),[&](int a,int b){return span[a]>span[b];});
+                    const int longAxis=axes[0], wideAxis=axes[1];
+                    if (span[longAxis]<.01f || span[wideAxis]<.01f) continue;
+                    const float intensity = std::clamp(static_cast<int>(Settings::modernPhysics().mWeaponBloodIntensity),0,100)/100.f;
+                    if (intensity <= 0.f) continue;
+                    auto& wounds=grouped[&surface];
+                    for (const auto& [style,color] : mWeaponBloodMarks)
+                    {
+                        MaterialBloodWound w{};
+                        osg::Vec3f u(0,0,0),v(0,0,0);
+                        u[wideAxis]=1.f/std::max(span[wideAxis],.01f);
+                        v[longAxis]=1.f/std::max(span[longAxis]*intensity,.01f);
+                        const float shift=static_cast<float>((style-70)%5)*.09f;
+                        w.u=osg::Vec4f(u,-(u*lo)+shift-.18f);
+                        w.v=osg::Vec4f(v,-(v*lo)-static_cast<float>((style-70)/5)*.15f);
+                        w.plane=osg::Vec4f(0,0,0,0);
+                        w.colorStyle=osg::Vec4f(meleeBloodPigment(color,true),static_cast<float>(style));
+                        wounds.push_back(w);
+                    }
+                }
             if (grouped.empty()) return false;
             auto& manager = mResourceSystem->getSceneManager()->getShaderManager();
             const int firstUnit = manager.reserveGlobalTextureUnits(Shader::ShaderManager::Slot::MeleeBloodTextures, 4);
@@ -2765,6 +2826,7 @@ namespace MWRender
 
     osg::Vec3f Animation::runAnimation(float duration)
     {
+        if (!Settings::modernPhysics().mWeaponBlood && !mWeaponBloodMarks.empty()) clearWeaponBlood();
         if (!mMeleeBloodRestored && mObjectRoot)
         {
             prewarmMeleeBloodPrograms();

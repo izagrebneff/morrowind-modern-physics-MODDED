@@ -68,12 +68,10 @@ namespace MWLua
         float healthBefore, float fatigueBefore)
     {
         const auto& cfg = Settings::modernPhysics();
-        if (!cfg.mBloodDecals || !allowsMeleeBloodDecal(victim) || attacker.isEmpty()
+        if ((!cfg.mBloodDecals && !cfg.mWeaponBlood) || !allowsMeleeBloodDecal(victim) || attacker.isEmpty()
             || victim == MWMechanics::getPlayer())
             return;
-        if ((victim.getClass().isNpc() && !cfg.mBloodNpcs)
-            || (!victim.getClass().isNpc() && !cfg.mBloodCreatures))
-            return;
+        const bool bodyBlood = cfg.mBloodDecals && (victim.getClass().isNpc() ? static_cast<bool>(cfg.mBloodNpcs) : static_cast<bool>(cfg.mBloodCreatures));
         std::string_view kind = "unarmed";
         if (sourceType == MWMechanics::DamageSourceType::Ranged)
         {
@@ -101,6 +99,12 @@ namespace MWLua
         if (stats.getHealth().getCurrent() >= healthBefore
             && (kind != "unarmed" || stats.getFatigue().getCurrent() >= fatigueBefore))
             return;
+        if (cfg.mWeaponBlood && attacker == MWMechanics::getPlayer()
+            && sourceType == MWMechanics::DamageSourceType::Melee && kind != "unarmed"
+            && stats.getHealth().getCurrent() < healthBefore)
+            if (auto* animation = MWBase::Environment::get().getWorld()->getAnimation(attacker))
+                animation->addWeaponBlood(victim.getRefData().mMeleeBloodTexture);
+        if (!bodyBlood) return;
         const float fraction = std::clamp(stats.getHealth().getCurrent()
             / std::max(1.f, stats.getHealth().getBase()), 0.f, 1.f);
         const float low = std::clamp(static_cast<int>(cfg.mBloodChanceHealthy), 0, 100);

@@ -129,7 +129,7 @@ vec4 sampleMeleeBlood(vec2 uv, float style)
     float index = floor(style + 0.5);
     vec2 cell = vec2(mod(index, 8.0), floor(index / 8.0));
     vec2 tileUV = (vec2(2.5) + clamp(uv, 0.0, 1.0) * (meleeBloodTileSize - 5.0)) / meleeBloodTileSize;
-    return texture2D(meleeBloodTex0, (cell + tileUV) / vec2(8.0, 9.0));
+    return texture2D(meleeBloodTex0, (cell + tileUV) / vec2(8.0, 10.0));
 }
 
 vec3 applyMeleeBlood(vec3 base)

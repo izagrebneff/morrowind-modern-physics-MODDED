@@ -55,6 +55,7 @@ namespace MWRender
         VFS::Path::Normalized mHairModel;
         ViewMode mViewMode;
         bool mShowWeapons;
+        MWWorld::ConstPtr mBloodWeapon;
         bool mShowCarriedLeft;
 
         enum NpcType

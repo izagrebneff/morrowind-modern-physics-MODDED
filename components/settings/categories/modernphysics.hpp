@@ -28,6 +28,16 @@ namespace Settings
         SettingValue<int> mBloodSize{ mIndex, "Modern Physics", "blood size" };
         SettingValue<int> mBloodLimit{ mIndex, "Modern Physics", "blood limit" };
         SettingValue<int> mBloodBrightness{ mIndex, "Modern Physics", "blood brightness" };
+        SettingValue<bool> mWeaponBlood{ mIndex, "Modern Physics", "weapon blood" };
+        SettingValue<int> mWeaponBloodChance{ mIndex, "Modern Physics", "weapon blood chance" };
+        SettingValue<int> mWeaponBloodIntensity{ mIndex, "Modern Physics", "weapon blood intensity" };
+        SettingValue<int> mWeaponBloodLimit{ mIndex, "Modern Physics", "weapon blood limit" };
+        SettingValue<int> mWeaponBloodBrightnessRed{ mIndex, "Modern Physics", "weapon blood brightness red" };
+        SettingValue<int> mWeaponBloodBrightnessGreen{ mIndex, "Modern Physics", "weapon blood brightness green" };
+        SettingValue<int> mWeaponBloodBrightnessBlue{ mIndex, "Modern Physics", "weapon blood brightness blue" };
+        SettingValue<int> mWeaponBloodBrightnessGold{ mIndex, "Modern Physics", "weapon blood brightness gold" };
+        SettingValue<int> mWeaponBloodBrightnessOrange{ mIndex, "Modern Physics", "weapon blood brightness orange" };
+        SettingValue<int> mWeaponBloodBrightnessDark{ mIndex, "Modern Physics", "weapon blood brightness dark" };
         SettingValue<int> mBloodBrightnessRed{ mIndex, "Modern Physics", "blood brightness red" };
         SettingValue<int> mBloodBrightnessGreen{ mIndex, "Modern Physics", "blood brightness green" };
         SettingValue<int> mBloodBrightnessBlue{ mIndex, "Modern Physics", "blood brightness blue" };
