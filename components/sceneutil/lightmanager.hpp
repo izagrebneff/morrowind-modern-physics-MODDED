@@ -262,6 +262,8 @@ namespace SceneUtil
         void configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask, bool soft);
         void setPointShadowTextureUnit(int unit) { mPointShadowTextureUnit = unit; }
         int getPointShadowTextureUnit() const { return mPointShadowTextureUnit; }
+        void invalidatePointShadows() { ++mPointShadowGeneration; }
+        size_t getPointShadowGeneration() const { return mPointShadowGeneration; }
         bool getPointShadowSoft() const { return mPointShadowSoft; }
         bool getPointShadowsEnabled() const { return mPointShadowsEnabled; }
         int getPointShadowResolution() const { return mPointShadowResolution; }
@@ -331,6 +333,7 @@ namespace SceneUtil
 
         size_t mLightingMask;
         int mPointShadowTextureUnit = -1;
+        size_t mPointShadowGeneration = 0;
         bool mPointShadowSoft = true;
         bool mPointShadowsEnabled = false;
         int mPointShadowResolution = 2048;
@@ -377,7 +380,20 @@ namespace SceneUtil
             DoubleBuffer<osg::ref_ptr<osg::DispatchCompute>> mCullComputeNode;
             osg::ref_ptr<osg::ShaderStorageBufferBinding> mClusterSSBB;
 
-            DoubleBuffer<std::vector<std::unique_ptr<PointShadowMap>>> mPointShadowMaps;
+            struct CachedPointShadow
+            {
+                std::unique_ptr<PointShadowMap> mMap;
+                int mLightId = -1;
+                osg::Vec3f mPosition;
+                float mRadius = 0.f;
+                size_t mGeneration = 0;
+                size_t mLastRefresh = 0;
+                bool mValid = false;
+            };
+            DoubleBuffer<std::vector<CachedPointShadow>> mPointShadowMaps;
+            DoubleBuffer<size_t> mPointShadowCursor{};
+            DoubleBuffer<size_t> mPointShadowScheduleFrame{};
+            DoubleBuffer<bool> mPointShadowScheduled{};
             float mClusterFar = 1.f;
             size_t mLastFrameNumber = 0;
         };

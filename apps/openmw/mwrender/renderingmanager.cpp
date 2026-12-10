@@ -619,6 +619,7 @@ namespace MWRender
 
     void RenderingManager::addCell(const MWWorld::CellStore* store)
     {
+        mSceneRoot->invalidatePointShadows();
         mPathgrid->addCell(store);
 
         mWater->changeCell(store);
@@ -631,6 +632,7 @@ namespace MWRender
     }
     void RenderingManager::removeCell(const MWWorld::CellStore* store)
     {
+        mSceneRoot->invalidatePointShadows();
         mPathgrid->removeCell(store);
         mActorsPaths->removeCell(store);
         mObjects->removeCell(store);

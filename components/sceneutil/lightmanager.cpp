@@ -198,48 +198,149 @@ namespace SceneUtil
         if (baseUnit >= 0 && node->getPointShadowsEnabled() && cv->getCurrentCamera()->getName() == Constants::SceneCamera)
         {
             auto& maps = cache.mPointShadowMaps[frameId];
-            const osg::Vec3f eye(osg::Matrix::inverse(*cv->getCurrentRenderStage()->getInitialViewMatrix()).getTrans());
-            const auto candidates = node->selectPointShadowCandidates(
-                eye, frame, static_cast<size_t>(std::min(node->getPointShadowLimit(), 4)));
+            const osg::Vec3f eye(viewToWorld.getTrans());
+            auto candidates = node->selectPointShadowCandidates(eye, frame, 8);
+            const size_t limit = static_cast<size_t>(std::min(node->getPointShadowLimit(), 4));
             const int resolution = node->getPointShadowResolution();
-            if (!maps.empty() && maps.front()->getResolution() != resolution)
+            const size_t generation = node->getPointShadowGeneration();
+            if (!maps.empty() && maps.front().mMap->getResolution() != resolution)
                 maps.clear();
-            while (maps.size() < candidates.size())
+
+            // Small hysteresis retains a previously selected light near the cutoff.
+            // Selection stays deterministic, including ties.
+            const auto retained = [&maps, generation](int id) {
+                return std::any_of(maps.begin(), maps.end(), [id, generation](const auto& entry) {
+                    return entry.mValid && entry.mLightId == id && entry.mGeneration == generation;
+                });
+            };
+            std::sort(candidates.begin(), candidates.end(), [&retained](const auto& a, const auto& b) {
+                const float pa = a.mPriority * (retained(a.mId) ? 1.15f : 1.f);
+                const float pb = b.mPriority * (retained(b.mId) ? 1.15f : 1.f);
+                if (pa != pb)
+                    return pa > pb;
+                return a.mId < b.mId;
+            });
+            if (candidates.size() > limit)
+                candidates.resize(limit);
+
+            // Match selected lights to existing slots before reusing a slot.
+            // Moving unique_ptrs does not relocate the OSG resources.
+            for (size_t i = 0; i < candidates.size() && i < maps.size(); ++i)
             {
-                auto map = std::make_unique<PointShadowMap>(resolution);
-                // Compatibility depth shader: no sampling of scene or shadow textures.
-                osg::ref_ptr<osg::Program> program = new osg::Program;
-                program->addShader(new osg::Shader(osg::Shader::VERTEX,
-                    "#version 120\nvoid main() { gl_Position = ftransform(); }\n"));
-                program->addShader(new osg::Shader(osg::Shader::FRAGMENT,
-                    "#version 120\nvoid main() { }\n"));
-                for (unsigned int face = 0; face < 6; ++face)
-                    map->getCamera(face)->getOrCreateStateSet()->setAttributeAndModes(
-                        program, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
-                maps.push_back(std::move(map));
+                auto existing = std::find_if(candidates.begin() + i, candidates.end(), [&maps, i](const auto& c) {
+                    return maps[i].mLightId == c.mId;
+                });
+                if (existing != candidates.end())
+                    std::iter_swap(candidates.begin() + i, existing);
             }
-            for (size_t i = 0; i < candidates.size(); ++i)
+            // Recover a still-selected light from a later slot if needed.
+            for (size_t i = 0; i < candidates.size() && i < maps.size(); ++i)
             {
-                auto& map = *maps[i];
-                if (!map.configure(candidates[i].mWorldPosition, candidates[i].mRadius))
+                if (maps[i].mLightId == candidates[i].mId)
                     continue;
-                map.setEnabled(true);
-                for (unsigned int face = 0; face < 6; ++face)
+                auto existing = std::find_if(maps.begin() + i + 1, maps.end(), [&candidates, i](const auto& entry) {
+                    return entry.mLightId == candidates[i].mId;
+                });
+                if (existing != maps.end())
+                    std::iter_swap(maps.begin() + i, existing);
+            }
+
+            // Reuse resources across frames, release surplus on a lower configured limit.
+            if (maps.size() > limit)
+                maps.resize(limit);
+            const bool schedule = !cache.mPointShadowScheduled[frameId]
+                || cache.mPointShadowScheduleFrame[frameId] != frame;
+            if (schedule)
+            {
+                cache.mPointShadowScheduled[frameId] = true;
+                cache.mPointShadowScheduleFrame[frameId] = frame;
+            }
+            // Each map is six render passes. Cap high-resolution work at one
+            // complete cubemap per frame and lower resolutions at two.
+            size_t budget = schedule ? (resolution == 4096 ? 1 : 2) : 0;
+            const size_t count = candidates.size();
+            if (count != 0)
+            {
+                const size_t first = cache.mPointShadowCursor[frameId] % count;
+                // Warm up gradually; don't allocate all 4096 maps in one frame.
+                if (maps.size() < count && budget != 0)
                 {
-                    auto* camera = map.getCamera(face);
-                    camera->setRenderOrder(osg::Camera::PRE_RENDER, static_cast<int>(i * 6 + face));
-                    camera->setCullCallback(new PointShadowCasterCallback(node, node->getPointShadowCasterMask()));
-                    camera->accept(*cv);
+                    ViewData::CachedPointShadow entry;
+                    entry.mMap = std::make_unique<PointShadowMap>(resolution);
+                    osg::ref_ptr<osg::Program> program = new osg::Program;
+                    program->addShader(new osg::Shader(osg::Shader::VERTEX,
+                        "#version 120\nvoid main() { gl_Position = ftransform(); }\n"));
+                    program->addShader(new osg::Shader(osg::Shader::FRAGMENT,
+                        "#version 120\nvoid main() { }\n"));
+                    for (unsigned int face = 0; face < 6; ++face)
+                        entry.mMap->getCamera(face)->getOrCreateStateSet()->setAttributeAndModes(
+                            program, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+                    maps.push_back(std::move(entry));
                 }
+                size_t next = first;
+                for (size_t offset = 0; offset < count && budget != 0; ++offset)
+                {
+                    const size_t i = (first + offset) % count;
+                    if (i >= maps.size())
+                        continue;
+                    auto& entry = maps[i];
+                    const auto& light = candidates[i];
+                    auto& map = *entry.mMap;
+                    if (!map.configure(light.mWorldPosition, light.mRadius))
+                    {
+                        entry.mValid = false;
+                        continue;
+                    }
+                    map.setEnabled(true);
+                    for (unsigned int face = 0; face < 6; ++face)
+                    {
+                        auto* camera = map.getCamera(face);
+                        camera->setRenderOrder(osg::Camera::PRE_RENDER, static_cast<int>(i * 6 + face));
+                        if (!camera->getCullCallback() || entry.mGeneration != generation)
+                            camera->setCullCallback(new PointShadowCasterCallback(node, node->getPointShadowCasterMask()));
+                        camera->accept(*cv);
+                    }
+                    entry.mLightId = light.mId;
+                    entry.mPosition = light.mWorldPosition;
+                    entry.mRadius = light.mRadius;
+                    entry.mGeneration = generation;
+                    entry.mLastRefresh = frame;
+                    entry.mValid = true;
+                    --budget;
+                    next = (i + 1) % count;
+                }
+                if (schedule)
+                    cache.mPointShadowCursor[frameId] = next;
+            }
+
+            // Never sample a cubemap belonging to a different light, old cell,
+            // or incompatible projection. Stationary lights retain maps between
+            // periodic refreshes; moving casters are captured on the next refresh.
+            for (size_t i = 0; i < count && i < maps.size(); ++i)
+            {
+                auto& entry = maps[i];
+                const auto& light = candidates[i];
+                if (!entry.mValid || entry.mGeneration != generation || entry.mLightId != light.mId
+                    || (entry.mPosition - light.mWorldPosition).length2() > 0.01f
+                    || entry.mRadius != light.mRadius || frame < entry.mLastRefresh
+                    || frame - entry.mLastRefresh > 12)
+                    continue;
+                auto& map = *entry.mMap;
                 const std::string suffix = std::to_string(shadowCount);
                 pointShadowState->setTextureAttributeAndModes(baseUnit + shadowCount, map.getTexture(), osg::StateAttribute::ON);
                 pointShadowState->addUniform(new osg::Uniform(("pointShadowMap" + suffix).c_str(), baseUnit + shadowCount));
                 pointShadowState->addUniform(new osg::Uniform(("pointShadowPosition" + suffix).c_str(),
-                    osg::Vec3f(candidates[i].mWorldPosition * (*cv->getCurrentRenderStage()->getInitialViewMatrix()))));
+                    osg::Vec3f(light.mWorldPosition * (*cv->getCurrentRenderStage()->getInitialViewMatrix()))));
                 pointShadowState->addUniform(new osg::Uniform(("pointShadowRange" + suffix).c_str(),
                     osg::Vec2f(map.getNearPlane(), map.getFarPlane())));
                 ++shadowCount;
             }
+        }
+        else if (cv->getCurrentCamera()->getName() == Constants::SceneCamera)
+        {
+            // Keep allocated resources for a return to the interior, but invalidate contents.
+            for (auto& entry : cache.mPointShadowMaps[frameId])
+                entry.mValid = false;
         }
         for (int i = shadowCount; i < 4; ++i)
             if (baseUnit >= 0)
@@ -589,6 +690,9 @@ namespace SceneUtil
 
     void LightManager::configurePointShadows(bool enabled, int resolution, int limit, unsigned int casterMask, bool soft)
     {
+        if (mPointShadowsEnabled != enabled || mPointShadowResolution != resolution
+            || mPointShadowLimit != limit || mPointShadowCasterMask != casterMask)
+            invalidatePointShadows();
         mPointShadowsEnabled = enabled;
         mPointShadowResolution = resolution;
         mPointShadowLimit = limit;
