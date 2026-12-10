@@ -261,7 +261,7 @@ namespace MWRender
 
         auto& pointShaderManager = mResourceSystem->getSceneManager()->getShaderManager();
         // Only compile the experimental receiver when explicitly enabled at startup.
-        if (Settings::shadows().mPointLightShadowMode != "off" && pointShaderManager.getAvailableTextureUnits() >= 20)
+        if (Settings::shadows().mPointLightShadowMode.get() != "off" && pointShaderManager.getAvailableTextureUnits() >= 20)
             sceneRoot->setPointShadowTextureUnit(pointShaderManager.reserveGlobalTextureUnits(
                 Shader::ShaderManager::Slot::PointShadowMaps, 4));
         if (sceneRoot->getPointShadowTextureUnit() >= 0)
@@ -664,7 +664,7 @@ namespace MWRender
     void RenderingManager::setSkyEnabled(bool enabled)
     {
         mSky->setEnabled(enabled);
-        const std::string& pointMode = Settings::shadows().mPointLightShadowMode;
+        const std::string& pointMode = Settings::shadows().mPointLightShadowMode.get();
         mSceneRoot->configurePointShadows(pointMode == "all" || (pointMode == "interior" && !enabled),
             Settings::shadows().mPointLightShadowResolution, Settings::shadows().mPointLightShadowLimit,
             Mask_Object | Mask_Static | Mask_Terrain | Mask_Actor | Mask_Player);
@@ -1506,7 +1506,7 @@ namespace MWRender
             }
             else if (it->first == "Shadows" && it->second.find("point light ") == 0)
             {
-                const std::string& pointMode = Settings::shadows().mPointLightShadowMode;
+                const std::string& pointMode = Settings::shadows().mPointLightShadowMode.get();
                 mSceneRoot->configurePointShadows(pointMode == "all" || (pointMode == "interior" && !mSky->isEnabled()),
                     Settings::shadows().mPointLightShadowResolution, Settings::shadows().mPointLightShadowLimit,
                     Mask_Object | Mask_Static | Mask_Terrain | Mask_Actor | Mask_Player);
