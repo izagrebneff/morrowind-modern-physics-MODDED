@@ -308,8 +308,10 @@ namespace MWPhysics
         for (size_t i = 0; i < tails.size(); ++i)
         {
             const osg::Vec3f start = tails[i].second.getTrans();
-            osg::Vec3f end = i + 1 < tails.size() ? tails[i + 1].second.getTrans()
-                : start + (start - (i ? tails[i - 1].second.getTrans() : position("Bip01 Pelvis"))) * .5f;
+            const osg::Vec3f previous = i ? osg::Vec3f(tails[i - 1].second.getTrans())
+                : osg::Vec3f(position("Bip01 Pelvis"));
+            const osg::Vec3f end = i + 1 < tails.size() ? osg::Vec3f(tails[i + 1].second.getTrans())
+                : start + (start - previous) * .5f;
             osg::Vec3f delta = end - start;
             const float length = delta.length();
             if (length < .1f)
