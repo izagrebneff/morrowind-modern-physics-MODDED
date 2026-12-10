@@ -277,6 +277,9 @@ namespace MWGui
         setTitle("#{OMWEngine:SettingsWindow}");
 
         getWidget(mSettingsTab, "SettingsTab");
+        MyGUI::ScrollView* bloodSettingsScroll = nullptr;
+        getWidget(bloodSettingsScroll, "BloodSettingsScroll");
+        bloodSettingsScroll->setCanvasSize(608, 735);
         getWidget(mOkButton, "OkButton");
         getWidget(mResolutionList, "ResolutionList");
         getWidget(mWindowModeList, "WindowModeList");

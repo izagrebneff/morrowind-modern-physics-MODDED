@@ -6,6 +6,9 @@
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:BloodDecalsTab} "/>
+                <Widget type="ScrollView" skin="MW_ScrollViewVH" position="0 0 368 380" align="Stretch" name="BloodSettingsScroll">
+                    <Property key="CanvasAlign" value="Left Top"/>
+                    <Property key="CanvasSize" value="608 735"/>
                 <Widget type="HBox" position="4 4 340 28">
                     <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
                         <UserString key="SettingCategory" value="Modern Physics"/>
@@ -56,11 +59,11 @@
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsUnarmed}"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 158 352 45" align="Left Top HStretch">
+                <Widget type="Widget" position="4 158 352 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsHealthyText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsHealthy}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -74,11 +77,11 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsHealthyValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 207 352 45" align="Left Top HStretch">
+                <Widget type="Widget" position="4 207 352 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsDyingText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsDying}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -92,11 +95,11 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsDyingValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 256 352 45" align="Left Top HStretch">
+                <Widget type="Widget" position="4 256 352 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsSizeText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsSize}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top">
                         <Property key="Range" value="176"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -110,11 +113,11 @@
                         <UserString key="SettingLabelCaption" value="BloodDecalsSizeValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="4 305 352 45" align="Left Top HStretch">
+                <Widget type="Widget" position="4 305 352 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="BloodDecalsLimitText">
                         <Property key="Caption" value="#{OMWEngine:BloodDecalsLimit}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top">
                         <Property key="Range" value="12"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -129,11 +132,11 @@
                     </Widget>
                 </Widget>
 
-                <Widget type="Widget" position="362 4 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 4 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessRedText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightnessRed}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -147,11 +150,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessRedValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="362 53 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 53 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessGreenText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightnessGreen}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -165,11 +168,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessGreenValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="362 102 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 102 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessBlueText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightnessBlue}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -183,11 +186,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessBlueValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="362 151 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 151 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessGoldText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightnessGold}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -201,11 +204,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessGoldValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="362 200 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 200 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessOrangeText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightnessOrange}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -219,11 +222,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessOrangeValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="362 249 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 249 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 236 18" align="Left Top" name="BloodBrightnessDarkText">
                         <Property key="Caption" value="#{OMWEngine:BloodBrightnessDark}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 236 14" align="Left Top">
                         <Property key="Range" value="101"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -237,11 +240,11 @@
                         <UserString key="SettingLabelCaption" value="BloodBrightnessDarkValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="Widget" position="362 298 236 45" align="Left Top HStretch">
+                <Widget type="Widget" position="362 298 236 45" align="Left Top">
                     <Widget type="TextBox" skin="NormalText" position="0 0 240 18" align="Left Top" name="BloodTextureQualityText">
                         <Property key="Caption" value="#{OMWEngine:BloodTextureQuality}"/>
                     </Widget>
-                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 240 14" align="Left Top HStretch">
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 240 14" align="Left Top">
                         <Property key="Range" value="4"/>
                         <Property key="Page" value="1"/>
                         <Property key="WheelPage" value="1"/>
@@ -255,10 +258,186 @@
                         <UserString key="SettingLabelCaption" value="BloodTextureQualityValue"/>
                     </Widget>
                 </Widget>
-                <Widget type="TextBox" skin="NormalText" position="362 350 236 42" align="Left Top HStretch">
+                <Widget type="TextBox" skin="NormalText" position="362 350 236 42" align="Left Top">
                     <Property key="Caption" value="#{OMWEngine:BloodQualityRestart}"/>
                 </Widget>
 
+                    <Widget type="TextBox" skin="SandText" position="4 405 550 22" align="Left Top">
+                        <Property key="Caption" value="#{OMWEngine:WeaponBloodHeading}"/>
+                    </Widget>
+                    <Widget type="HBox" position="4 431 340 28">
+                        <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood"/>
+                            <UserString key="SettingType" value="CheckButton"/>
+                        </Widget>
+                        <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodEnabled}"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 466 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodChanceText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodChance}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood chance"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodChanceText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodChanceValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 515 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodIntensityText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodIntensity}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood intensity"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodIntensityText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodIntensityValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 564 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodLimitText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodLimit}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="12"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood limit"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="1"/>
+                            <UserString key="SettingMax" value="12"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodLimitText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodLimitValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 431 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodBrightnessRedText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodBrightnessRed}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood brightness red"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodBrightnessRedText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessRedValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 480 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodBrightnessGreenText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodBrightnessGreen}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood brightness green"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodBrightnessGreenText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessGreenValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 529 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodBrightnessBlueText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodBrightnessBlue}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood brightness blue"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodBrightnessBlueText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessBlueValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 578 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodBrightnessGoldText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodBrightnessGold}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood brightness gold"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodBrightnessGoldText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessGoldValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 627 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodBrightnessOrangeText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodBrightnessOrange}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood brightness orange"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodBrightnessOrangeText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessOrangeValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 676 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodBrightnessDarkText">
+                            <Property key="Caption" value="#{OMWEngine:WeaponBloodBrightnessDark}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood brightness dark"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="0"/>
+                            <UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodBrightnessDarkText"/>
+                            <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessDarkValue"/>
+                        </Widget>
+                    </Widget>
+                </Widget>
             </Widget>
             <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:DirectionalCombatTab} "/>
