@@ -678,10 +678,10 @@ namespace MWPhysics
         part.mMotionState = std::make_unique<RagdollMotionState>(bodyWorld);
         btRigidBody::btRigidBodyConstructionInfo info(
             simulatedMass, part.mMotionState.get(), part.mShape.get(), inertia);
-        info.m_friction = 0.8f;
+        info.m_friction = 1.6f;
         info.m_restitution = 0.f;
-        info.m_linearDamping = 0.15f;
-        info.m_angularDamping = 0.5f;
+        info.m_linearDamping = 0.30f;
+        info.m_angularDamping = 0.70f;
         // In game units (~70 per meter), like the other simulated objects.
         info.m_linearSleepingThreshold = 4.f;
         info.m_angularSleepingThreshold = 1.f;
@@ -692,8 +692,8 @@ namespace MWPhysics
             body->setCcdSweptSphereRadius(thickness * 0.8f);
             // Round parts would roll away down any slope. Rolling resistance has to grow with the size (holding
             // still takes a torque of weight x radius), so this holds them on slopes up to about 30 degrees.
-            body->setRollingFriction(thickness);
-            body->setSpinningFriction(thickness * 0.3f);
+            body->setRollingFriction(std::max(2.f, thickness * 3.f));
+            body->setSpinningFriction(std::max(1.f, thickness * 1.2f));
         }
         body->setUserPointer(&part);
         part.setBody(std::move(body));
@@ -724,12 +724,11 @@ namespace MWPhysics
         {
             if (part->mFlexibleAppendage)
             {
-                part->mBody->setCollisionFlags(part->mBody->getCollisionFlags() | btCollisionObject::CF_NO_CONTACT_RESPONSE);
-                part->mBody->setCcdMotionThreshold(0.f);
+                // Flexible limbs retain CCD and physical contact with static supports.
                 part->mBody->setDamping(.12f, .18f);
             }
             mTaskScheduler->addRigidBody(part->mBody, CollisionType_Dynamic,
-                part->mFlexibleAppendage ? 0 : (CollisionType_DynamicSupport | CollisionType_Actor | CollisionType_Dynamic | CollisionType_Projectile));
+                part->mFlexibleAppendage ? CollisionType_DynamicSupport : (CollisionType_DynamicSupport | CollisionType_Actor | CollisionType_Dynamic | CollisionType_Projectile));
         }
 
         if (mFlyingCorpse)

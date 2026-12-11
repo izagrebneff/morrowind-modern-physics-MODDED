@@ -41,7 +41,19 @@ namespace MWLua
     {
         if (victim.isEmpty() || !victim.getClass().isActor())
             return false;
-        const auto& texture = victim.getRefData().mMeleeBloodTexture;
+        auto& texture = victim.getRefData().mMeleeBloodTexture;
+        // The Diverse Blood bridge can be absent or arrive after activation.
+        // Match the known yethbug family only when no explicit color was supplied.
+        if (texture.empty() && !victim.getClass().isNpc())
+        {
+            std::string model(victim.getClass().getModel(victim).value());
+            std::string id = victim.getCellRef().getRefId().serializeText();
+            for (auto* value : { &model, &id })
+                for (char& c : *value)
+                    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+            if (model.find("yethbug") != std::string::npos || id.find("yethbug") != std::string::npos)
+                texture = "tx_blood_orange.dds";
+        }
         if (texture == "none" || texture == "tx_blood_energy.dds" || texture == "tx_blood_white.dds")
             return false;
         std::string model(victim.getClass().getModel(victim).value());

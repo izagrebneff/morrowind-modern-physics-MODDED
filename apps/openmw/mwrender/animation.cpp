@@ -1667,7 +1667,7 @@ namespace MWRender
             if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f) * brightness;
             if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f) * brightness;
             if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f) * brightness;
-            if (color == "tx_blood_orange.dds") return osg::Vec3f(.88f, .24f, .025f) * brightness;
+            if (color == "tx_blood_orange.dds") return osg::Vec3f(.95f, .43f, .035f) * brightness;
             if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f) * brightness;
             return osg::Vec3f(.46f, .025f, .018f) * brightness;
         }
@@ -2044,16 +2044,24 @@ namespace MWRender
                 if (wounds.size() >= 12) wounds.erase(wounds.begin());
                 wounds.push_back(*wound);
             }
-            if (Settings::modernPhysics().mWeaponBlood && getWeaponsShown())
+            // Use one shared attachment-space bounding box, not one per drawable.
+            osg::BoundingBox weaponBounds;
+            for (const auto& surface : surfaces)
+                if (surface.part == ESM::PRT_Weapon)
+                    if (const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray()))
+                    {
+                        const osg::Matrixf toWeapon = osg::computeLocalToWorld(surface.path);
+                        for (const auto& p : *vertices) weaponBounds.expandBy(p * toWeapon);
+                    }
+            if (Settings::modernPhysics().mWeaponBlood && getWeaponsShown() && weaponBounds.valid())
                 for (auto& surface : surfaces)
                 {
                     if (surface.part != ESM::PRT_Weapon || mWeaponBloodMarks.empty()) continue;
                     const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray());
                     if (!vertices || vertices->empty()) continue;
-                    osg::BoundingBox bounds;
-                    for (const auto& p : *vertices) bounds.expandBy(p);
-                    const osg::Vec3f lo(bounds.xMin(),bounds.yMin(),bounds.zMin());
-                    const osg::Vec3f hi(bounds.xMax(),bounds.yMax(),bounds.zMax());
+                    const osg::Matrixf toWeapon = osg::computeLocalToWorld(surface.path);
+                    const osg::Vec3f lo(weaponBounds.xMin(),weaponBounds.yMin(),weaponBounds.zMin());
+                    const osg::Vec3f hi(weaponBounds.xMax(),weaponBounds.yMax(),weaponBounds.zMax());
                     const osg::Vec3f span = hi-lo;
                     std::array<int,3> axes{0,1,2};
                     std::sort(axes.begin(),axes.end(),[&](int a,int b){return span[a]>span[b];});
@@ -2067,10 +2075,23 @@ namespace MWRender
                         MaterialBloodWound w{};
                         osg::Vec3f u(0,0,0),v(0,0,0);
                         u[wideAxis]=1.f/std::max(span[wideAxis],.01f);
-                        v[longAxis]=1.f/std::max(span[longAxis]*intensity,.01f);
+                        // The hand is at the attachment origin: stain the far end.
+                        const bool highTip = std::abs(hi[longAxis]) >= std::abs(lo[longAxis]);
+                        const float coverage = std::max(span[longAxis]*std::min(intensity,.45f),.01f);
+                        v[longAxis]=(highTip ? 1.f : -1.f)/coverage;
+                        const float tip = highTip ? hi[longAxis] : lo[longAxis];
                         const float shift=static_cast<float>((style-70)%5)*.09f;
-                        w.u=osg::Vec4f(u,-(u*lo)+shift-.18f);
-                        w.v=osg::Vec4f(v,-(v*lo)-static_cast<float>((style-70)/5)*.15f);
+                        const float uOffset=-(u*lo)+shift-.18f;
+                        const float vOffset=1.f-v[longAxis]*tip;
+                        // Convert shared projection covectors back to each drawable's bind space.
+                        const auto localPlane = [&](const osg::Vec3f& axis, float offset) {
+                            const osg::Vec3f origin = osg::Vec3f(0,0,0)*toWeapon;
+                            return osg::Vec4f((osg::Vec3f(1,0,0)*toWeapon-origin)*axis,
+                                (osg::Vec3f(0,1,0)*toWeapon-origin)*axis,
+                                (osg::Vec3f(0,0,1)*toWeapon-origin)*axis, origin*axis+offset);
+                        };
+                        w.u=localPlane(u,uOffset);
+                        w.v=localPlane(v,vOffset);
                         w.plane=osg::Vec4f(0,0,0,0);
                         w.colorStyle=osg::Vec4f(meleeBloodPigment(color,true),static_cast<float>(style));
                         wounds.push_back(w);
