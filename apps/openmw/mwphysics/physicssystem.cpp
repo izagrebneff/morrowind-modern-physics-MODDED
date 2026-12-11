@@ -1701,12 +1701,10 @@ namespace MWPhysics
                         const auto groundAt = [&](const osg::Vec3f& position) {
                             return world->getTerrainHeightAt(position, worldspace);
                         };
-                        size_t under = 0;
-                        for (const auto& [bone, matrix] : poses)
-                            if (matrix.getTrans().z() < groundAt(matrix.getTrans()) - 100.f)
-                                ++under;
-                        fallen = under * 2 > poses.size();
-                        if (!fallen && under > 0)
+                        if (ragdoll->second->recoverFlyingGroundContact(groundAt))
+                            continue; // new physical pose is consumed on the next frame
+                        fallen = ragdoll->second->hasGroundSupportFailure(groundAt, 100.f);
+                        if (!fallen)
                             ragdoll->second->liftStrayParts(groundAt, 100.f);
                     }
                     else

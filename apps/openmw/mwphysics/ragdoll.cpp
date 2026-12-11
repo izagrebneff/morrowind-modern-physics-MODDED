@@ -398,6 +398,18 @@ namespace MWPhysics
                 if (isFlexibleAppendage(bones[i].mName, true) && bones[i].mRadius > .3f
                     && std::find(chosen.begin(), chosen.end(), i) == chosen.end())
                     chosen.push_back(i);
+        // A flying rig must retain a solid central body even when its wings
+        // dominate the skin bounds. Small torso bones can otherwise be culled.
+        if (flying)
+        {
+            std::optional<size_t> core;
+            for (size_t i = 0; i < bones.size(); ++i)
+                if (!isFlexibleAppendage(bones[i].mName, true) && bones[i].mRadius > .3f
+                    && (!core || bones[i].mRadius > bones[*core].mRadius))
+                    core = i;
+            if (core && std::find(chosen.begin(), chosen.end(), *core) == chosen.end())
+                chosen.push_back(*core);
+        }
         std::sort(chosen.begin(), chosen.end());
         if (chosen.size() < 2)
             return nullptr;
@@ -470,11 +482,27 @@ namespace MWPhysics
             }
             return -1;
         };
-        int root = 0;
+        int root = -1;
         for (size_t i = 0; i < chosen.size(); ++i)
-            if (parentPart(chosen[i]) < 0 && !ragdoll->mParts[i]->mFlexibleAppendage
-                && (ragdoll->mParts[root]->mFlexibleAppendage || bones[chosen[i]].mRadius > bones[chosen[root]].mRadius))
+            if (!ragdoll->mParts[i]->mFlexibleAppendage && parentPart(chosen[i]) < 0
+                && (root < 0 || bones[chosen[i]].mRadius > bones[chosen[root]].mRadius))
                 root = static_cast<int>(i);
+        if (root < 0)
+            for (size_t i = 0; i < chosen.size(); ++i)
+                if (!ragdoll->mParts[i]->mFlexibleAppendage
+                    && (root < 0 || bones[chosen[i]].mRadius > bones[chosen[root]].mRadius))
+                    root = static_cast<int>(i);
+        // No identifiable solid bone: preserve a collision-bearing body rather
+        // than building a completely non-colliding ragdoll.
+        if (root < 0)
+        {
+            root = 0;
+            for (size_t i = 1; i < chosen.size(); ++i)
+                if (bones[chosen[i]].mRadius > bones[chosen[root]].mRadius)
+                    root = static_cast<int>(i);
+            ragdoll->mParts[root]->mFlexibleAppendage = false;
+        }
+        ragdoll->mMainPartIndex = static_cast<size_t>(root);
         const FatalImpact impact(actor, velocity, kick, false);
         const btVector3 pivot = ragdoll->mParts[static_cast<size_t>(root)]->mBody->getWorldTransform().getOrigin();
         for (const auto& part : ragdoll->mParts)
@@ -483,11 +511,19 @@ namespace MWPhysics
 
         for (size_t i = 0; i < chosen.size(); ++i)
         {
+            if (static_cast<int>(i) == root) continue;
             int parent = parentPart(chosen[i]);
-            if (parent < 0 && static_cast<int>(i) != root)
+            if (parent < 0 || parent == static_cast<int>(i))
                 parent = root;
-            if (parent >= 0)
-                ragdoll->addJoint(parent, i, bones[chosen[i]].mWorld.getTrans(), 30, 30, 15);
+            // Re-root a chain at the solid body without introducing a cycle.
+            // If this is an ancestor of the new root, attach it directly to root.
+            int ancestor = parentPart(chosen[root]);
+            for (size_t depth = 0; ancestor >= 0 && depth < chosen.size(); ++depth)
+            {
+                if (ancestor == static_cast<int>(i)) { parent = root; break; }
+                ancestor = parentPart(chosen[ancestor]);
+            }
+            ragdoll->addJoint(parent, i, bones[chosen[i]].mWorld.getTrans(), 30, 30, 15);
         }
         ragdoll->mMainPartIndex = static_cast<size_t>(root);
         ragdoll->addJointFriction();
@@ -1060,6 +1096,48 @@ namespace MWPhysics
     {
         if (mFlyingCorpse && !mFrozen)
             setGravityScale(1.20f);
+    }
+
+    bool Ragdoll::hasGroundSupportFailure(const std::function<float(const osg::Vec3f&)>& groundAt, float depth) const
+    {
+        size_t solid = 0, under = 0;
+        for (const auto& part : mParts)
+        {
+            if (part->mFlexibleAppendage) continue;
+            btTransform transform;
+            part->mMotionState->getWorldTransform(transform);
+            const osg::Vec3f p = Misc::Convert::toOsg(transform.getOrigin());
+            ++solid;
+            if (p.z() < groundAt(p) - depth) ++under;
+        }
+        return solid > 0 && under * 2 > solid;
+    }
+
+    bool Ragdoll::recoverFlyingGroundContact(const std::function<float(const osg::Vec3f&)>& groundAt)
+    {
+        if (!mFlyingCorpse || mFrozen || mParts.empty()) return false;
+        auto& core = *mParts.at(mMainPartIndex);
+        btTransform coreWorld;
+        core.mMotionState->getWorldTransform(coreWorld);
+        const osg::Vec3f p = Misc::Convert::toOsg(coreWorld.getOrigin());
+        const float ground = groundAt(p);
+        if (!std::isfinite(ground) || p.z() >= ground - 20.f) return false;
+        btVector3 lo, hi;
+        core.mShape->getAabb(coreWorld, lo, hi);
+        const float dz = ground - static_cast<float>(lo.z()) + 2.f;
+        if (!std::isfinite(dz) || dz <= 0.f || dz > 1500.f) return false;
+        // Move the entire articulated island, not individual wings. This
+        // preserves the corpse pose and avoids stretching its constraints.
+        for (const auto& part : mParts)
+        {
+            btTransform transform;
+            part->mMotionState->getWorldTransform(transform);
+            transform.getOrigin().setZ(transform.getOrigin().z() + dz);
+            part->mMotionState->setWorldTransform(transform);
+            part->mMotionState->setWorldTransform(transform);
+            mTaskScheduler->placeBody(part->mBody, transform);
+        }
+        return true;
     }
 
     void Ragdoll::liftStrayParts(const std::function<float(const osg::Vec3f&)>& groundAt, float depth)

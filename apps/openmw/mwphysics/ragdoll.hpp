@@ -107,6 +107,8 @@ namespace MWPhysics
 
         /// Puts each part that is more than depth under the ground (groundAt: its height there) back on top of it,
         /// still: a small piece can slip through the ground on its own.
+        bool hasGroundSupportFailure(const std::function<float(const osg::Vec3f&)>& groundAt, float depth) const;
+        bool recoverFlyingGroundContact(const std::function<float(const osg::Vec3f&)>& groundAt);
         void liftStrayParts(const std::function<float(const osg::Vec3f&)>& groundAt, float depth);
 
         /// Push the part nearest point (world space) there with impulse (mass x velocity change).
