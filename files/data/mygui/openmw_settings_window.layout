@@ -8,7 +8,7 @@
                 <Property key="Caption" value=" #{OMWEngine:BloodDecalsTab} "/>
                 <Widget type="ScrollView" skin="MW_ScrollViewVH" position="0 0 368 380" align="Stretch" name="BloodSettingsScroll">
                     <Property key="CanvasAlign" value="Left Top"/>
-                    <Property key="CanvasSize" value="608 735"/>
+                    <Property key="CanvasSize" value="608 1080"/>
                 <Widget type="HBox" position="4 4 340 28">
                     <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top">
                         <UserString key="SettingCategory" value="Modern Physics"/>
@@ -437,6 +437,129 @@
                             <UserString key="SettingLabelCaption" value="WeaponBloodBrightnessDarkValue"/>
                         </Widget>
                     </Widget>
+                    <Widget type="TextBox" skin="SandText" position="4 750 276 22" align="Left Top"><Property key="Caption" value="#{OMWEngine:BloodSaturationHeading}"/></Widget>
+                    <Widget type="Widget" position="4 780 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="BloodSaturationRedText"><Property key="Caption" value="#{OMWEngine:BloodSaturationRed}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="blood saturation red"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="BloodSaturationRedText"/><UserString key="SettingLabelCaption" value="BloodSaturationRedValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 829 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="BloodSaturationGreenText"><Property key="Caption" value="#{OMWEngine:BloodSaturationGreen}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="blood saturation green"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="BloodSaturationGreenText"/><UserString key="SettingLabelCaption" value="BloodSaturationGreenValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 878 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="BloodSaturationBlueText"><Property key="Caption" value="#{OMWEngine:BloodSaturationBlue}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="blood saturation blue"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="BloodSaturationBlueText"/><UserString key="SettingLabelCaption" value="BloodSaturationBlueValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 927 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="BloodSaturationGoldText"><Property key="Caption" value="#{OMWEngine:BloodSaturationGold}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="blood saturation gold"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="BloodSaturationGoldText"/><UserString key="SettingLabelCaption" value="BloodSaturationGoldValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 976 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="BloodSaturationOrangeText"><Property key="Caption" value="#{OMWEngine:BloodSaturationOrange}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="blood saturation orange"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="BloodSaturationOrangeText"/><UserString key="SettingLabelCaption" value="BloodSaturationOrangeValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="4 1025 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="BloodSaturationDarkText"><Property key="Caption" value="#{OMWEngine:BloodSaturationDark}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="blood saturation dark"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="BloodSaturationDarkText"/><UserString key="SettingLabelCaption" value="BloodSaturationDarkValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="TextBox" skin="SandText" position="316 750 276 22" align="Left Top"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationHeading}"/></Widget>
+                    <Widget type="Widget" position="316 780 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodSaturationRedText"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationRed}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood saturation red"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodSaturationRedText"/><UserString key="SettingLabelCaption" value="WeaponBloodSaturationRedValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 829 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodSaturationGreenText"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationGreen}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood saturation green"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodSaturationGreenText"/><UserString key="SettingLabelCaption" value="WeaponBloodSaturationGreenValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 878 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodSaturationBlueText"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationBlue}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood saturation blue"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodSaturationBlueText"/><UserString key="SettingLabelCaption" value="WeaponBloodSaturationBlueValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 927 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodSaturationGoldText"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationGold}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood saturation gold"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodSaturationGoldText"/><UserString key="SettingLabelCaption" value="WeaponBloodSaturationGoldValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 976 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodSaturationOrangeText"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationOrange}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood saturation orange"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodSaturationOrangeText"/><UserString key="SettingLabelCaption" value="WeaponBloodSaturationOrangeValue"/>
+                        </Widget>
+                    </Widget>
+                    <Widget type="Widget" position="316 1025 276 45" align="Left Top">
+                        <Widget type="TextBox" skin="NormalText" position="0 0 276 18" align="Left Top" name="WeaponBloodSaturationDarkText"><Property key="Caption" value="#{OMWEngine:WeaponBloodSaturationDark}"/></Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 276 14" align="Left Top">
+                            <Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/>
+                            <UserString key="SettingName" value="weapon blood saturation dark"/>
+                            <UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/>
+                            <UserString key="SettingLabelWidget" value="WeaponBloodSaturationDarkText"/><UserString key="SettingLabelCaption" value="WeaponBloodSaturationDarkValue"/>
+                        </Widget>
+                    </Widget>
+
                 </Widget>
             </Widget>
             <Widget type="TabItem">

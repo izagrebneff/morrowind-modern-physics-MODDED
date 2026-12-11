@@ -2,6 +2,7 @@
 #define OPENMW_MWPHYSICS_RAGDOLLCONTROL_H
 
 #include "ragdollstep.hpp"
+#include "collisiontype.hpp"
 #include "ragdollkick.hpp"
 #include "ragdollenhancement.hpp"
 #include "limbsevering.hpp"
@@ -460,6 +461,43 @@ namespace MWPhysics
 
         void updateAction(btCollisionWorld* world, btScalar dt) override
         {
+            // Contact-dependent resistance, independent of Bullet's combined rolling friction.
+            // Never brake airborne bodies, steep cliffs or externally dragged bodies.
+            if (world && dt > 0)
+            {
+                for (auto* body : mBodies)
+                {
+                    if (!body->isActive() || body->isStaticOrKinematicObject()) continue;
+                    btVector3 normal(0,0,0);
+                    auto* dispatcher = world->getDispatcher();
+                    for (int i=0; i<dispatcher->getNumManifolds(); ++i)
+                    {
+                        const auto* manifold = dispatcher->getManifoldByIndexInternal(i);
+                        const bool first = manifold->getBody0() == body;
+                        if (!first && manifold->getBody1() != body) continue;
+                        const auto* other = static_cast<const btCollisionObject*>(first ? manifold->getBody1() : manifold->getBody0());
+                        const auto* proxy = other->getBroadphaseHandle();
+                        if (!proxy || !(proxy->m_collisionFilterGroup & CollisionType_DynamicSupport)) continue;
+                        for (int j=0; j<manifold->getNumContacts(); ++j)
+                        {
+                            const auto& contact = manifold->getContactPoint(j);
+                            const btVector3 n = first ? contact.m_normalWorldOnB : -contact.m_normalWorldOnB;
+                            if (contact.getDistance() <= btScalar(.5) && n.z() > btScalar(.82) && n.z() > normal.z())
+                                normal = n;
+                        }
+                    }
+                    if (normal.z() <= btScalar(.82)) continue;
+                    const auto velocity = body->getLinearVelocity();
+                    const auto tangent = velocity - normal * velocity.dot(normal);
+                    // Preserve strong impacts, brake ordinary downhill rolling.
+                    if (tangent.length2() < btScalar(180*180))
+                    {
+                        const btScalar factor = btExp(-btScalar(8)*dt);
+                        body->setLinearVelocity(velocity - tangent*(1-factor));
+                        body->setAngularVelocity(body->getAngularVelocity()*btExp(-btScalar(10)*dt));
+                    }
+                }
+            }
             for (auto it = mFragmentCollisionPending.begin(); it != mFragmentCollisionPending.end();)
             {
                 const auto [a, b] = *it;

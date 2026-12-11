@@ -18,6 +18,7 @@
 #include <osg/Texture2D>
 #include <osg/Texture2DArray>
 #include <random>
+#include <cctype>
 #include <osg/Uniform>
 #include <osgUtil/IncrementalCompileOperation>
 #include "npcanimation.hpp"
@@ -1503,6 +1504,8 @@ namespace MWRender
             osg::ref_ptr<osg::Drawable> drawable;
             osg::ref_ptr<osg::Geometry> source;
             osg::NodePath path;
+            osg::Matrixf attachmentMatrix;
+            bool gripSurface = false;
             std::vector<SceneUtil::DecalProjector::Triangle> triangles;
             std::uint64_t fingerprint = 0;
 
@@ -1575,6 +1578,7 @@ namespace MWRender
             int part;
             std::string model;
             unsigned ordinal = 0;
+            std::size_t attachmentPrefix = 0;
             SurfacesVisitor(std::vector<Surface>& output, int p, std::string m)
                 : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
                 , out(output)
@@ -1587,6 +1591,7 @@ namespace MWRender
                 const auto paths = root->getParentalNodePaths();
                 if (paths.empty()) return;
                 const auto& prefix = paths.front();
+                attachmentPrefix = prefix.size() - 1;
                 for (std::size_t i = 0; i + 1 < prefix.size(); ++i)
                     pushOntoNodePath(prefix[i]);
                 root->accept(*this);
@@ -1601,6 +1606,18 @@ namespace MWRender
                 s.ordinal = ordinal++;
                 s.drawable = &drawable;
                 s.path = getNodePath();
+                if (part == ESM::PRT_Weapon && attachmentPrefix < s.path.size())
+                {
+                    osg::NodePath local(s.path.begin()+attachmentPrefix,s.path.end());
+                    s.attachmentMatrix = osg::computeLocalToWorld(local);
+                    for (const auto* node : local)
+                    {
+                        std::string name = node->getName();
+                        std::transform(name.begin(),name.end(),name.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+                        if (name.find("grip") != std::string::npos || name.find("handle") != std::string::npos || name.find("pommel") != std::string::npos || name.find("guard") != std::string::npos)
+                            s.gripSurface = true;
+                    }
+                }
                 if (auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(&drawable))
                     s.source = rig->getSourceGeometry();
                 else if (auto* morph = dynamic_cast<SceneUtil::MorphGeometry*>(&drawable))
@@ -1663,13 +1680,22 @@ namespace MWRender
             if (color == "tx_blood_gold.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessGold) : static_cast<int>(cfg.mBloodBrightnessGold));
             if (color == "tx_blood_orange.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessOrange) : static_cast<int>(cfg.mBloodBrightnessOrange));
             if (color == "tx_blood_dark.dds") value = (weapon ? static_cast<int>(cfg.mWeaponBloodBrightnessDark) : static_cast<int>(cfg.mBloodBrightnessDark));
+            int saturation = weapon ? static_cast<int>(cfg.mWeaponBloodSaturationRed) : static_cast<int>(cfg.mBloodSaturationRed);
+            if (color == "tx_blood_green.dds") saturation = weapon ? static_cast<int>(cfg.mWeaponBloodSaturationGreen) : static_cast<int>(cfg.mBloodSaturationGreen);
+            if (color == "tx_blood_blue.dds") saturation = weapon ? static_cast<int>(cfg.mWeaponBloodSaturationBlue) : static_cast<int>(cfg.mBloodSaturationBlue);
+            if (color == "tx_blood_gold.dds") saturation = weapon ? static_cast<int>(cfg.mWeaponBloodSaturationGold) : static_cast<int>(cfg.mBloodSaturationGold);
+            if (color == "tx_blood_orange.dds") saturation = weapon ? static_cast<int>(cfg.mWeaponBloodSaturationOrange) : static_cast<int>(cfg.mBloodSaturationOrange);
+            if (color == "tx_blood_dark.dds") saturation = weapon ? static_cast<int>(cfg.mWeaponBloodSaturationDark) : static_cast<int>(cfg.mBloodSaturationDark);
             const float brightness = std::clamp(value, 0, 100) / 100.f;
-            if (color == "tx_blood_blue.dds") return osg::Vec3f(.09f, .24f, .78f) * brightness;
-            if (color == "tx_blood_green.dds") return osg::Vec3f(.12f, .62f, .08f) * brightness;
-            if (color == "tx_blood_gold.dds") return osg::Vec3f(.89f, .65f, .10f) * brightness;
-            if (color == "tx_blood_orange.dds") return osg::Vec3f(.95f, .43f, .035f) * brightness;
-            if (color == "tx_blood_dark.dds") return osg::Vec3f(.09f, .07f, .08f) * brightness;
-            return osg::Vec3f(.46f, .025f, .018f) * brightness;
+            const float chroma = std::clamp(saturation, 0, 100) / 100.f;
+            osg::Vec3f pigment(.46f,.025f,.018f);
+            if (color == "tx_blood_blue.dds") pigment = osg::Vec3f(.09f, .24f, .78f);
+            if (color == "tx_blood_green.dds") pigment = osg::Vec3f(.12f, .62f, .08f);
+            if (color == "tx_blood_gold.dds") pigment = osg::Vec3f(.89f, .65f, .10f);
+            if (color == "tx_blood_orange.dds") pigment = osg::Vec3f(.95f, .43f, .035f);
+            if (color == "tx_blood_dark.dds") pigment = osg::Vec3f(.09f, .07f, .08f);
+            const float gray = pigment.x()*.2126f + pigment.y()*.7152f + pigment.z()*.0722f;
+            return (osg::Vec3f(gray,gray,gray)*(1.f-chroma)+pigment*chroma)*brightness;
         }
 
         std::optional<MaterialBloodWound> materialBloodWound(const Surface& surface,
@@ -2050,16 +2076,16 @@ namespace MWRender
                 if (surface.part == ESM::PRT_Weapon)
                     if (const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray()))
                     {
-                        const osg::Matrixf toWeapon = osg::computeLocalToWorld(surface.path);
+                        const osg::Matrixf toWeapon = surface.attachmentMatrix;
                         for (const auto& p : *vertices) weaponBounds.expandBy(p * toWeapon);
                     }
             if (Settings::modernPhysics().mWeaponBlood && getWeaponsShown() && weaponBounds.valid())
                 for (auto& surface : surfaces)
                 {
-                    if (surface.part != ESM::PRT_Weapon || mWeaponBloodMarks.empty()) continue;
+                    if (surface.part != ESM::PRT_Weapon || surface.gripSurface || mWeaponBloodMarks.empty()) continue;
                     const auto* vertices = dynamic_cast<const osg::Vec3Array*>(surface.source->getVertexArray());
                     if (!vertices || vertices->empty()) continue;
-                    const osg::Matrixf toWeapon = osg::computeLocalToWorld(surface.path);
+                    const osg::Matrixf toWeapon = surface.attachmentMatrix;
                     const osg::Vec3f lo(weaponBounds.xMin(),weaponBounds.yMin(),weaponBounds.zMin());
                     const osg::Vec3f hi(weaponBounds.xMax(),weaponBounds.yMax(),weaponBounds.zMax());
                     const osg::Vec3f span = hi-lo;
@@ -2077,7 +2103,7 @@ namespace MWRender
                         u[wideAxis]=1.f/std::max(span[wideAxis],.01f);
                         // The hand is at the attachment origin: stain the far end.
                         const bool highTip = std::abs(hi[longAxis]) >= std::abs(lo[longAxis]);
-                        const float coverage = std::max(span[longAxis]*std::min(intensity,.45f),.01f);
+                        const float coverage = std::max(span[longAxis]*std::min(intensity,.30f),.01f);
                         v[longAxis]=(highTip ? 1.f : -1.f)/coverage;
                         const float tip = highTip ? hi[longAxis] : lo[longAxis];
                         const float shift=static_cast<float>((style-70)%5)*.09f;

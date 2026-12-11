@@ -279,7 +279,7 @@ namespace MWGui
         getWidget(mSettingsTab, "SettingsTab");
         MyGUI::ScrollView* bloodSettingsScroll = nullptr;
         getWidget(bloodSettingsScroll, "BloodSettingsScroll");
-        bloodSettingsScroll->setCanvasSize(608, 735);
+        bloodSettingsScroll->setCanvasSize(608, 1080);
         getWidget(mOkButton, "OkButton");
         getWidget(mResolutionList, "ResolutionList");
         getWidget(mWindowModeList, "WindowModeList");
