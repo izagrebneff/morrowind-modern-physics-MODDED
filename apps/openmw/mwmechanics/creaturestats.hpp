@@ -44,10 +44,14 @@ namespace MWMechanics
 
     // Runtime-only visual impact history. No gameplay damage or save-format changes.
     enum class VisualImpactSource { Other, Melee, Ranged };
+    enum class VisualImpactKind { Unknown, Blunt, Cutting, Piercing, Projectile };
+
+    VisualImpactKind classifyVisualImpact(const ESM::RefId& weapon, VisualImpactSource source);
     struct VisualImpact
     {
         ESM::RefId mWeapon;
         VisualImpactSource mSource;
+        VisualImpactKind mKind;
         float mDamage;
         float mSwingSide;
         bool mFatal;
@@ -272,7 +276,7 @@ namespace MWMechanics
             constexpr size_t maxImpacts = 16;
             if (mVisualImpacts.size() >= maxImpacts)
                 mVisualImpacts.pop_front();
-            mVisualImpacts.push_back({weapon, source, std::min(damage, 10000.f),
+            mVisualImpacts.push_back({weapon, source, classifyVisualImpact(weapon, source), std::min(damage, 10000.f),
                 std::clamp(swingSide, -1.f, 1.f), fatal});
         }
         const std::deque<VisualImpact>& getVisualImpacts() const { return mVisualImpacts; }

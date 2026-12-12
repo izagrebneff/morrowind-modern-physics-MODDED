@@ -55,6 +55,37 @@ namespace MWMechanics
         return weaponTypes.find(ESM::WeaponType::ShortBladeOneHand);
     }
 
+    VisualImpactKind classifyVisualImpact(const ESM::RefId& weapon, VisualImpactSource source)
+    {
+        if (source == VisualImpactSource::Ranged)
+            return VisualImpactKind::Projectile;
+        if (source != VisualImpactSource::Melee)
+            return VisualImpactKind::Unknown;
+        if (weapon.empty())
+            return VisualImpactKind::Blunt;
+
+        const auto* store = MWBase::Environment::get().getESMStore();
+        if (!store)
+            return VisualImpactKind::Unknown;
+        const auto* record = store->get<ESM::Weapon>().search(weapon);
+        if (!record)
+            return VisualImpactKind::Unknown;
+        const auto& type = record->mData.mType;
+        using WT = ESM::WeaponType;
+        if (type == WT::BluntOneHand || type == WT::BluntTwoClose
+            || type == WT::BluntTwoWide || type == WT::HandToHand)
+            return VisualImpactKind::Blunt;
+        if (type == WT::SpearTwoWide)
+            return VisualImpactKind::Piercing;
+        if (type == WT::ShortBladeOneHand || type == WT::LongBladeOneHand
+            || type == WT::LongBladeTwoHand || type == WT::AxeOneHand || type == WT::AxeTwoHand)
+            return VisualImpactKind::Cutting;
+        const auto* custom = store->get<ESM::WeaponType>().search(type);
+        if (custom && custom->mWeaponClass != WT::Melee)
+            return VisualImpactKind::Projectile;
+        return VisualImpactKind::Unknown;
+    }
+
     bool isWeaponType(ESM::RefId weaponTypeId)
     {
         return !weaponTypeId.empty() && weaponTypeId != ESM::WeaponType::PickProbe
