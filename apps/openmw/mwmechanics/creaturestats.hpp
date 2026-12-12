@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <set>
@@ -55,6 +56,10 @@ namespace MWMechanics
         float mDamage;
         float mSwingSide;
         bool mFatal;
+        std::optional<osg::Vec3f> mWorldPoint;
+        std::string mBone;
+        std::optional<osg::Vec3f> mBonePoint;
+        int mAttackType = -1;
     };
 
     /// \brief Common creature stats
@@ -84,6 +89,7 @@ namespace MWMechanics
         bool mHitRecovery = false;
         bool mBlock = false;
         std::deque<VisualImpact> mVisualImpacts;
+        std::uint64_t mVisualImpactRevision = 0;
         osg::Vec3f mDeathKick; // how the killing blow throws the body
         bool mMagicDeathKick = false; // transient; use a whole-body launch for fatal spells
         float mMeleeSwingSide = 0.f; // transient: -1 left, +1 right, 0 unknown
@@ -277,10 +283,20 @@ namespace MWMechanics
             if (mVisualImpacts.size() >= maxImpacts)
                 mVisualImpacts.pop_front();
             mVisualImpacts.push_back({weapon, source, classifyVisualImpact(weapon, source), std::min(damage, 10000.f),
-                std::clamp(swingSide, -1.f, 1.f), fatal});
+                std::clamp(swingSide, -1.f, 1.f), fatal, std::nullopt, {}, std::nullopt, -1});
+            ++mVisualImpactRevision;
         }
         const std::deque<VisualImpact>& getVisualImpacts() const { return mVisualImpacts; }
-        void clearVisualImpacts() { mVisualImpacts.clear(); }
+        std::uint64_t getVisualImpactRevision() const { return mVisualImpactRevision; }
+        VisualImpact* getNewVisualImpact(std::uint64_t previous)
+        {
+            return previous != mVisualImpactRevision && !mVisualImpacts.empty() ? &mVisualImpacts.back() : nullptr;
+        }
+        void clearVisualImpacts()
+        {
+            mVisualImpacts.clear();
+            ++mVisualImpactRevision;
+        }
 
         /// How the killing blow throws the body (velocity change; not saved).
         void setDeathKick(const osg::Vec3f& kick, bool magic = false)
