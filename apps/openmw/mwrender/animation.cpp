@@ -1474,10 +1474,12 @@ namespace MWRender
             }
             BloodMarkedGeometry(const BloodMarkedGeometry& source, const osg::CopyOp& op)
                 : osg::Geometry(source, op)
+                , undamagedPositions(source.undamagedPositions)
             {
             }
             META_Object(MWRender, BloodMarkedGeometry)
             osg::ref_ptr<SceneUtil::SurfaceDecals> decals;
+            osg::ref_ptr<const osg::Vec3Array> undamagedPositions;
             void accept(osg::NodeVisitor& visitor) override
             {
                 if (!visitor.validNodeMask(*this))
@@ -1647,6 +1649,9 @@ namespace MWRender
                 if (const auto* rig = dynamic_cast<const SceneUtil::RigGeometry*>(&drawable))
                     if (const auto* original = rig->getUndamagedPositions())
                         fingerprintVertices = original;
+                if (const auto* plain = dynamic_cast<const BloodMarkedGeometry*>(&drawable))
+                    if (plain->undamagedPositions)
+                        fingerprintVertices = plain->undamagedPositions.get();
                 for (const auto& p : *fingerprintVertices)
                     for (unsigned i = 0; i < 3; ++i)
                     {
@@ -1777,6 +1782,9 @@ namespace MWRender
             if (const auto* rig = dynamic_cast<const SceneUtil::RigGeometry*>(surface.drawable.get()))
                 if (const auto* original = rig->getUndamagedPositions())
                     vertices = original;
+            if (const auto* plain = dynamic_cast<const BloodMarkedGeometry*>(surface.drawable.get()))
+                if (plain->undamagedPositions)
+                    vertices = plain->undamagedPositions.get();
             osg::ref_ptr<osg::Vec3Array> bind = new osg::Vec3Array(*vertices);
             bind->setName(name);
             bind->setVertexBufferObject(new osg::VertexBufferObject);
@@ -1793,6 +1801,11 @@ namespace MWRender
             {
                 auto* parent = surface.path[surface.path.size()-2]->asGroup();
                 if (!parent) return nullptr;
+                if (auto* plain = dynamic_cast<BloodMarkedGeometry*>(surface.drawable.get()))
+                {
+                    plain->setTexCoordArray(unit, bind, osg::Array::BIND_PER_VERTEX);
+                    return plain;
+                }
                 osg::ref_ptr<osg::Geometry> copy = new osg::Geometry(*surface.source, osg::CopyOp::SHALLOW_COPY);
                 copy->setTexCoordArray(unit, bind, osg::Array::BIND_PER_VERTEX);
                 if (!parent->replaceChild(surface.drawable, copy)) return nullptr;
@@ -1974,6 +1987,79 @@ namespace MWRender
         { Log(Debug::Warning) << "[MeleeBlood] Shader prewarm failed: " << error.what(); }
     }
 
+    namespace
+    {
+        bool dentRigidSurface(Surface& surface, const osg::Vec3Array& worldPositions,
+            const osg::Vec3f& contact, float radius, float depth)
+        {
+            if (dynamic_cast<SceneUtil::MorphGeometry*>(surface.drawable.get()) || surface.path.size() < 2)
+                return false;
+            auto* geometry = surface.drawable->asGeometry();
+            auto* parent = surface.path[surface.path.size() - 2]->asGroup();
+            if (!geometry || !parent) return false;
+            const auto* current = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray());
+            const auto* normals = dynamic_cast<const osg::Vec3Array*>(geometry->getNormalArray());
+            const auto* marked = dynamic_cast<const BloodMarkedGeometry*>(geometry);
+            const auto* original = marked && marked->undamagedPositions ? marked->undamagedPositions.get() : current;
+            if (!current || !normals || !original || current->size() != worldPositions.size()
+                || normals->size() != current->size() || original->size() != current->size())
+                return false;
+            osg::ref_ptr<osg::Vec3Array> changed = new osg::Vec3Array(*current);
+            std::vector<bool> affected(current->size(), false);
+            bool any = false;
+            for (std::size_t i = 0; i < current->size(); ++i)
+            {
+                const float d2 = (worldPositions[i] - contact).length2();
+                if (!std::isfinite(d2) || d2 >= radius * radius) continue;
+                auto n = (*normals)[i];
+                if (!(n.normalize() > 1e-4f)) continue;
+                const float w = 1.f - d2 / (radius * radius);
+                auto offset = (*current)[i] - (*original)[i] - n * (depth * w * w);
+                const float length = offset.length();
+                if (!std::isfinite(length)) continue;
+                if (length > 5.f) offset *= 5.f / length;
+                (*changed)[i] = (*original)[i] + offset;
+                affected[i] = true;
+                any = true;
+            }
+            if (!any) return false;
+            // Adjust existing smooth normals by the change in adjacent face normals.
+            osg::ref_ptr<osg::Vec3Array> adjusted = new osg::Vec3Array(*normals);
+            std::vector<osg::Vec3f> delta(current->size());
+            std::vector<unsigned> counts(current->size(), 0);
+            for (const auto& tri : surface.triangles)
+            {
+                const auto i = tri[0], j = tri[1], k = tri[2];
+                if (i >= current->size() || j >= current->size() || k >= current->size()
+                    || (!affected[i] && !affected[j] && !affected[k])) continue;
+                auto before = ((*current)[j] - (*current)[i]) ^ ((*current)[k] - (*current)[i]);
+                auto after = ((*changed)[j] - (*changed)[i]) ^ ((*changed)[k] - (*changed)[i]);
+                if (!(before.normalize() > 1e-6f) || !(after.normalize() > 1e-6f)) continue;
+                for (const auto index : {i, j, k})
+                {
+                    delta[index] += after - before;
+                    ++counts[index];
+                }
+            }
+            for (std::size_t i = 0; i < counts.size(); ++i)
+                if (counts[i])
+                {
+                    auto n = (*normals)[i] + delta[i] / static_cast<float>(counts[i]);
+                    if (n.normalize() > 1e-4f) (*adjusted)[i] = n;
+                }
+            osg::ref_ptr<BloodMarkedGeometry> replacement = new BloodMarkedGeometry(*geometry);
+            replacement->undamagedPositions = original;
+            if (marked) replacement->decals = marked->decals;
+            changed->setVertexBufferObject(new osg::VertexBufferObject);
+            adjusted->setVertexBufferObject(new osg::VertexBufferObject);
+            replacement->setVertexArray(changed);
+            replacement->setNormalArray(adjusted, osg::Array::BIND_PER_VERTEX);
+            replacement->dirtyBound();
+            replacement->dirtyGLObjects();
+            return parent->replaceChild(surface.drawable, replacement);
+        }
+    }
+
     bool Animation::addArmorDent(const osg::Vec3f& position, const osg::Vec3f& outward, float damage)
     {
         const auto& cfg = Settings::modernPhysics();
@@ -2036,8 +2122,7 @@ namespace MWRender
             if (!selected || !selectedPose || std::abs(first - 45.f) > 30.f)
                 return false;
             auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(selected->drawable.get());
-            if (!rig) return false; // rigid and morph meshes are handled separately in a later stage
-            const int slot = npc->getSlot(selected->path);
+             const int slot = npc->getSlot(selected->path);
             if (slot < 0) return false;
             const auto& inventory = mPtr.getClass().getInventoryStore(mPtr);
             const auto item = inventory.getSlot(slot);
@@ -2047,7 +2132,9 @@ namespace MWRender
             if (!vertices) return false;
             const float radius = std::clamp(8.f + damage * .15f, 9.f, 19.f);
             const float depth = std::clamp(damage * .065f, .4f, 3.2f) * intensity;
-            return rig->applyInwardDent(*vertices, origin + ray * first, radius, depth);
+            if (rig)
+                return rig->applyInwardDent(*vertices, origin + ray * first, radius, depth);
+            return dentRigidSurface(*selected, *vertices, origin + ray * first, radius, depth);
         }
         catch (const std::exception& error)
         {

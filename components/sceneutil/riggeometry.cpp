@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <osg/TriangleIndexFunctor>
 
 #include <osg/MatrixTransform>
 
@@ -150,6 +151,7 @@ namespace SceneUtil
             || normals->size() != vertices->size() || original->size() != vertices->size())
             return false;
         osg::ref_ptr<osg::Vec3Array> changed = new osg::Vec3Array(*vertices);
+        std::vector<bool> affected(vertices->size(), false);
         bool any = false;
         for (std::size_t i = 0; i < changed->size(); ++i)
         {
@@ -167,6 +169,7 @@ namespace SceneUtil
             if (length > 5.f)
                 offset *= 5.f / length;
             (*changed)[i] = (*original)[i] + offset;
+            affected[i] = true;
             any = true;
         }
         if (!any)
@@ -178,6 +181,44 @@ namespace SceneUtil
         // The draw buffers remain valid; only the immutable skinning input is replaced.
         osg::ref_ptr<osg::Geometry> source = new osg::Geometry(*mSourceGeometry, osg::CopyOp::SHALLOW_COPY);
         source->setVertexArray(changed);
+        struct FaceChanges
+        {
+            const osg::Vec3Array* before = nullptr;
+            const osg::Vec3Array* after = nullptr;
+            const std::vector<bool>* affected = nullptr;
+            std::vector<osg::Vec3f> delta;
+            std::vector<unsigned> counts;
+            void operator()(unsigned i, unsigned j, unsigned k)
+            {
+                if (i >= before->size() || j >= before->size() || k >= before->size()
+                    || (!(*affected)[i] && !(*affected)[j] && !(*affected)[k])) return;
+                auto n0 = ((*before)[j] - (*before)[i]) ^ ((*before)[k] - (*before)[i]);
+                auto n1 = ((*after)[j] - (*after)[i]) ^ ((*after)[k] - (*after)[i]);
+                if (!(n0.normalize() > 1e-6f) || !(n1.normalize() > 1e-6f)) return;
+                for (auto index : {i, j, k})
+                {
+                    delta[index] += n1 - n0;
+                    ++counts[index];
+                }
+            }
+        };
+        osg::TriangleIndexFunctor<FaceChanges> faces;
+        faces.before = vertices;
+        faces.after = changed.get();
+        faces.affected = &affected;
+        faces.delta.resize(vertices->size());
+        faces.counts.resize(vertices->size(), 0);
+        mSourceGeometry->accept(faces);
+        osg::ref_ptr<osg::Vec3Array> adjusted = new osg::Vec3Array(*normals);
+        for (std::size_t i = 0; i < faces.counts.size(); ++i)
+            if (faces.counts[i])
+            {
+                auto n = (*normals)[i] + faces.delta[i] / static_cast<float>(faces.counts[i]);
+                if (n.normalize() > 1e-4f) (*adjusted)[i] = n;
+            }
+        adjusted->setVertexBufferObject(new osg::VertexBufferObject);
+        adjusted->dirty();
+        source->setNormalArray(adjusted, osg::Array::BIND_PER_VERTEX);
         mSourceGeometry = source;
         for (auto& pose : mBloodSkinPoses)
             pose.reset();
