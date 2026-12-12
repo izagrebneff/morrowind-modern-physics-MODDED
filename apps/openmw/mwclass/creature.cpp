@@ -443,6 +443,12 @@ namespace MWClass
 
         // The killing blow throws the body (its ragdoll, for those with one) away from the attacker, as for NPCs.
         const auto health = damages.find("health");
+        if (wasAlive && health != damages.end())
+            stats.recordVisualImpact(object, sourceType == MWMechanics::DamageSourceType::Melee
+                    ? MWMechanics::VisualImpactSource::Melee
+                    : sourceType == MWMechanics::DamageSourceType::Ranged
+                    ? MWMechanics::VisualImpactSource::Ranged : MWMechanics::VisualImpactSource::Other,
+                health->second, lethalSwingSide, stats.isDead());
         if (wasAlive && stats.isDead() && !attacker.isEmpty() && health != damages.end() && health->second >= 0.001f)
         {
             const osg::Vec3f direction = MWMechanics::getDeathKnockDirection(

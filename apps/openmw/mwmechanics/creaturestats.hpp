@@ -42,6 +42,17 @@ namespace MWMechanics
         MWWorld::TimeStamp mNextWorsening;
     };
 
+    // Runtime-only visual impact history. No gameplay damage or save-format changes.
+    enum class VisualImpactSource { Other, Melee, Ranged };
+    struct VisualImpact
+    {
+        ESM::RefId mWeapon;
+        VisualImpactSource mSource;
+        float mDamage;
+        float mSwingSide;
+        bool mFatal;
+    };
+
     /// \brief Common creature stats
     ///
     ///
@@ -68,6 +79,7 @@ namespace MWMechanics
         bool mKnockdownOverOneFrame = false;
         bool mHitRecovery = false;
         bool mBlock = false;
+        std::deque<VisualImpact> mVisualImpacts;
         osg::Vec3f mDeathKick; // how the killing blow throws the body
         bool mMagicDeathKick = false; // transient; use a whole-body launch for fatal spells
         float mMeleeSwingSide = 0.f; // transient: -1 left, +1 right, 0 unknown
@@ -250,6 +262,21 @@ namespace MWMechanics
         bool getHitRecovery() const;
         void setBlock(bool value);
         bool getBlock() const;
+
+        // Keep a bounded, per-actor history; rendering will consume this in a later stage.
+        void recordVisualImpact(const ESM::RefId& weapon, VisualImpactSource source,
+            float damage, float swingSide, bool fatal)
+        {
+            if (!(damage >= 0.001f))
+                return;
+            constexpr size_t maxImpacts = 16;
+            if (mVisualImpacts.size() >= maxImpacts)
+                mVisualImpacts.pop_front();
+            mVisualImpacts.push_back({weapon, source, std::min(damage, 10000.f),
+                std::clamp(swingSide, -1.f, 1.f), fatal});
+        }
+        const std::deque<VisualImpact>& getVisualImpacts() const { return mVisualImpacts; }
+        void clearVisualImpacts() { mVisualImpacts.clear(); }
 
         /// How the killing blow throws the body (velocity change; not saved).
         void setDeathKick(const osg::Vec3f& kick, bool magic = false)

@@ -786,6 +786,12 @@ namespace MWClass
 
         if (hasHealthDamage && healthDamage > 0.0f)
         {
+            if (!wasDead && ptr != MWMechanics::getPlayer())
+                stats.recordVisualImpact(object, sourceType == MWMechanics::DamageSourceType::Melee
+                    ? MWMechanics::VisualImpactSource::Melee
+                    : sourceType == MWMechanics::DamageSourceType::Ranged
+                    ? MWMechanics::VisualImpactSource::Ranged : MWMechanics::VisualImpactSource::Other,
+                    healthDamage, lethalSwingSide, stats.isDead());
             if (ptr == MWMechanics::getPlayer())
                 MWBase::Environment::get().getWindowManager()->activateHitOverlay();
         }
