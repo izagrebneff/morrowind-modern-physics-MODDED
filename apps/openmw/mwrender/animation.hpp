@@ -501,6 +501,7 @@ namespace MWRender
         /// For ragdolls: where a bone is (world matrix), and putting it somewhere. Only bones no animation drives
         /// stay where they're put (see stopAllAnimations).
         std::optional<osg::Matrixf> getBoneWorldMatrix(std::string_view bone) const;
+        bool addArmorDent(const osg::Vec3f& position, const osg::Vec3f& outward, float damage);
         void addWeaponBlood(std::string_view color);
         void clearWeaponBlood();
         bool addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,

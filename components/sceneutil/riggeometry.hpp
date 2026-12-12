@@ -68,6 +68,10 @@ namespace SceneUtil
 
         osg::ref_ptr<osg::Geometry> getSourceGeometry() const;
         void setSharedTexCoordArray(unsigned int unit, osg::ref_ptr<osg::Array> array);
+        // Actor-local deformation; keep original bind positions for blood anchors.
+        const osg::Vec3Array* getUndamagedPositions() const;
+        bool applyInwardDent(const osg::Vec3Array& worldPositions, const osg::Vec3f& contact,
+            float radius, float depth);
 
         SurfaceDecals* getOrCreateSurfaceDecals();
         const SurfaceDecals* getSurfaceDecals() const { return mSurfaceDecals.get(); }
@@ -104,6 +108,7 @@ namespace SceneUtil
         osg::Geometry* getGeometry(unsigned int frame) const;
 
         osg::ref_ptr<osg::Geometry> mSourceGeometry;
+        osg::ref_ptr<const osg::Vec3Array> mUndamagedPositions;
         // Instance-owned: clones never inherit another actor's wounds.
         osg::ref_ptr<SurfaceDecals> mSurfaceDecals;
         struct BloodSkinPose

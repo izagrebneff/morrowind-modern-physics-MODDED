@@ -1,6 +1,7 @@
 #include "riggeometry.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include <osg/MatrixTransform>
 
@@ -37,6 +38,7 @@ namespace SceneUtil
         for (unsigned int i = 0; i < 2; ++i)
             mGeometry[i] = nullptr;
 
+        mUndamagedPositions = nullptr;
         mSourceGeometry = sourceGeometry;
 
         for (unsigned int i = 0; i < 2; ++i)
@@ -128,6 +130,59 @@ namespace SceneUtil
             geometry->dirtyBound();
             mGeometry[i] = geometry;
         }
+    }
+
+    const osg::Vec3Array* RigGeometry::getUndamagedPositions() const
+    {
+        return mUndamagedPositions ? mUndamagedPositions.get()
+            : (mSourceGeometry ? dynamic_cast<const osg::Vec3Array*>(mSourceGeometry->getVertexArray()) : nullptr);
+    }
+
+    bool RigGeometry::applyInwardDent(const osg::Vec3Array& worldPositions, const osg::Vec3f& contact,
+        float radius, float depth)
+    {
+        if (!mSourceGeometry || !(radius > 0.f) || !(depth > 0.f))
+            return false;
+        const auto* vertices = dynamic_cast<const osg::Vec3Array*>(mSourceGeometry->getVertexArray());
+        const auto* normals = dynamic_cast<const osg::Vec3Array*>(mSourceGeometry->getNormalArray());
+        const auto* original = getUndamagedPositions();
+        if (!vertices || !normals || !original || vertices->size() != worldPositions.size()
+            || normals->size() != vertices->size() || original->size() != vertices->size())
+            return false;
+        osg::ref_ptr<osg::Vec3Array> changed = new osg::Vec3Array(*vertices);
+        bool any = false;
+        for (std::size_t i = 0; i < changed->size(); ++i)
+        {
+            const float d2 = (worldPositions[i] - contact).length2();
+            if (!std::isfinite(d2) || d2 >= radius * radius)
+                continue;
+            auto normal = (*normals)[i];
+            if (!(normal.normalize() > 1e-4f))
+                continue;
+            const float weight = 1.f - d2 / (radius * radius);
+            auto offset = (*vertices)[i] - (*original)[i] - normal * (depth * weight * weight);
+            const float length = offset.length();
+            if (!std::isfinite(length))
+                continue;
+            if (length > 5.f)
+                offset *= 5.f / length;
+            (*changed)[i] = (*original)[i] + offset;
+            any = true;
+        }
+        if (!any)
+            return false;
+        if (!mUndamagedPositions)
+            mUndamagedPositions = original;
+        changed->setVertexBufferObject(new osg::VertexBufferObject);
+        changed->dirty();
+        // The draw buffers remain valid; only the immutable skinning input is replaced.
+        osg::ref_ptr<osg::Geometry> source = new osg::Geometry(*mSourceGeometry, osg::CopyOp::SHALLOW_COPY);
+        source->setVertexArray(changed);
+        mSourceGeometry = source;
+        for (auto& pose : mBloodSkinPoses)
+            pose.reset();
+        mLastFrameNumber = 0;
+        return true;
     }
 
     osg::ref_ptr<osg::Geometry> RigGeometry::getSourceGeometry() const

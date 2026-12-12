@@ -61,6 +61,8 @@
 #include <osg/BufferObject>
 
 #include <components/esm3/loadcont.hpp>
+#include <components/esm3/loadarmo.hpp>
+#include "../mwworld/inventorystore.hpp"
 #include <components/esm3/loadcrea.hpp>
 #include <components/esm3/loadmgef.hpp>
 #include <components/esm3/loadnpc.hpp>
@@ -1641,7 +1643,11 @@ namespace MWRender
                         hash *= 1099511628211ull;
                     }
                 };
-                for (const auto& p : *vertices)
+                const auto* fingerprintVertices = vertices;
+                if (const auto* rig = dynamic_cast<const SceneUtil::RigGeometry*>(&drawable))
+                    if (const auto* original = rig->getUndamagedPositions())
+                        fingerprintVertices = original;
+                for (const auto& p : *fingerprintVertices)
                     for (unsigned i = 0; i < 3; ++i)
                     {
                         const float value = p[i];
@@ -1768,6 +1774,9 @@ namespace MWRender
                 Log(Debug::Warning) << "[MeleeBlood] Bind coordinate slot 6 already occupied";
                 return nullptr;
             }
+            if (const auto* rig = dynamic_cast<const SceneUtil::RigGeometry*>(surface.drawable.get()))
+                if (const auto* original = rig->getUndamagedPositions())
+                    vertices = original;
             osg::ref_ptr<osg::Vec3Array> bind = new osg::Vec3Array(*vertices);
             bind->setName(name);
             bind->setVertexBufferObject(new osg::VertexBufferObject);
@@ -1963,6 +1972,85 @@ namespace MWRender
         }
         catch (const std::exception& error)
         { Log(Debug::Warning) << "[MeleeBlood] Shader prewarm failed: " << error.what(); }
+    }
+
+    bool Animation::addArmorDent(const osg::Vec3f& position, const osg::Vec3f& outward, float damage)
+    {
+        auto* npc = dynamic_cast<NpcAnimation*>(this);
+        if (!npc || !mObjectRoot || !std::isfinite(damage) || damage < 4.f)
+            return false;
+        osg::Vec3f normal = outward;
+        if (!(normal.normalize() > 1e-4f))
+            return false;
+        try
+        {
+            std::vector<Surface> surfaces;
+            for (int part = 0; part < ESM::PRT_Count; ++part)
+            {
+                if (part == ESM::PRT_Weapon || part == ESM::PRT_Shield || part == ESM::PRT_Hair)
+                    continue;
+                if (const auto* holder = npc->getPart(static_cast<ESM::PartReferenceType>(part)))
+                {
+                    SurfacesVisitor visitor(surfaces, part, {});
+                    visitor.collect(holder->getNode().get());
+                }
+            }
+            const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
+            const osg::Vec3f origin = position + normal * 45.f;
+            const osg::Vec3f ray = -normal;
+            float first = 90.f;
+            Surface* selected = nullptr;
+            osg::ref_ptr<osg::Geometry> selectedPose;
+            for (auto& surface : surfaces)
+            {
+                const auto geometry = posed(surface, bones);
+                if (!geometry) continue;
+                const auto* vertices = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray());
+                if (!vertices) continue;
+                for (const auto& tri : surface.triangles)
+                {
+                    if (tri[0] >= vertices->size() || tri[1] >= vertices->size() || tri[2] >= vertices->size())
+                        continue;
+                    const auto& p = (*vertices)[tri[0]];
+                    const auto e1 = (*vertices)[tri[1]] - p;
+                    const auto e2 = (*vertices)[tri[2]] - p;
+                    const auto h = ray ^ e2;
+                    const float det = e1 * h;
+                    if (std::abs(det) < 1e-7f) continue;
+                    const auto delta = origin - p;
+                    const float u = (delta * h) / det;
+                    if (u < 0.f || u > 1.f) continue;
+                    const auto q = delta ^ e1;
+                    const float v = (ray * q) / det;
+                    if (v < 0.f || u + v > 1.f) continue;
+                    const float t = (e2 * q) / det;
+                    if (t < 0.f || t >= first) continue;
+                    first = t;
+                    selected = &surface;
+                    selectedPose = geometry;
+                }
+            }
+            if (!selected || !selectedPose || std::abs(first - 45.f) > 30.f)
+                return false;
+            auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(selected->drawable.get());
+            if (!rig) return false; // rigid and morph meshes are handled separately in a later stage
+            const int slot = npc->getSlot(selected->path);
+            if (slot < 0) return false;
+            const auto& inventory = mPtr.getClass().getInventoryStore(mPtr);
+            const auto item = inventory.getSlot(slot);
+            if (item == inventory.end() || item->getType() != ESM::Armor::sRecordId)
+                return false;
+            const auto* vertices = dynamic_cast<const osg::Vec3Array*>(selectedPose->getVertexArray());
+            if (!vertices) return false;
+            const float radius = std::clamp(8.f + damage * .15f, 9.f, 19.f);
+            const float depth = std::clamp(damage * .065f, .4f, 3.2f);
+            return rig->applyInwardDent(*vertices, origin + ray * first, radius, depth);
+        }
+        catch (const std::exception& error)
+        {
+            Log(Debug::Warning) << "[DynamicDamage] Armor dent rejected: " << error.what();
+            return false;
+        }
     }
 
     bool Animation::addMeleeBlood(const osg::Vec3f& position, const osg::Vec3f& outward,

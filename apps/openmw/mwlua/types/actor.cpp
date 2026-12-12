@@ -707,7 +707,18 @@ namespace MWLua
                     {
                         auto& after = victim.getClass().getCreatureStats(victim);
                         if (auto* impact = after.getNewVisualImpact(impactRevision))
+                        {
                             localizeVisualImpact(victim, *impact, *hitPosition, attackType);
+                            if (impact->mKind == MWMechanics::VisualImpactKind::Blunt && !attackerPtr.isEmpty()
+                                && !impact->mWeapon.empty() && impact->mWorldPoint)
+                            {
+                                auto world = MWBase::Environment::get().getWorld();
+                                osg::Vec3f eye = attackerPtr.getRefData().getPosition().asVec3();
+                                eye.z() += world->getHalfExtents(attackerPtr, true).z() * 1.7f;
+                                if (auto* animation = world->getAnimation(victim))
+                                    animation->addArmorDent(*hitPosition, eye - *hitPosition, impact->mDamage);
+                            }
+                        }
                     }
                     if (!wasDead && successful && hitPosition
                         && (sourceType == MWMechanics::DamageSourceType::Melee || sourceType == MWMechanics::DamageSourceType::Ranged))
