@@ -709,7 +709,9 @@ namespace MWLua
                         if (auto* impact = after.getNewVisualImpact(impactRevision))
                         {
                             localizeVisualImpact(victim, *impact, *hitPosition, attackType);
-                            if (impact->mKind == MWMechanics::VisualImpactKind::Blunt && !attackerPtr.isEmpty()
+                            if (Settings::modernPhysics().mDynamicDamage && Settings::modernPhysics().mArmorDents
+                                && static_cast<int>(Settings::modernPhysics().mArmorDentIntensity) > 0
+                                && impact->mKind == MWMechanics::VisualImpactKind::Blunt && !attackerPtr.isEmpty()
                                 && !impact->mWeapon.empty() && impact->mWorldPoint)
                             {
                                 auto world = MWBase::Environment::get().getWorld();

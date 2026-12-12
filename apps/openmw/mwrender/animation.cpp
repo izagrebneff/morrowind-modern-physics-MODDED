@@ -1976,8 +1976,11 @@ namespace MWRender
 
     bool Animation::addArmorDent(const osg::Vec3f& position, const osg::Vec3f& outward, float damage)
     {
+        const auto& cfg = Settings::modernPhysics();
+        const float intensity = std::clamp(static_cast<int>(cfg.mArmorDentIntensity), 0, 200) / 100.f;
         auto* npc = dynamic_cast<NpcAnimation*>(this);
-        if (!npc || !mObjectRoot || !std::isfinite(damage) || damage < 4.f)
+        if (!cfg.mDynamicDamage || !cfg.mArmorDents || intensity <= 0.f
+            || !npc || !mObjectRoot || !std::isfinite(damage) || damage < 4.f)
             return false;
         osg::Vec3f normal = outward;
         if (!(normal.normalize() > 1e-4f))
@@ -2043,7 +2046,7 @@ namespace MWRender
             const auto* vertices = dynamic_cast<const osg::Vec3Array*>(selectedPose->getVertexArray());
             if (!vertices) return false;
             const float radius = std::clamp(8.f + damage * .15f, 9.f, 19.f);
-            const float depth = std::clamp(damage * .065f, .4f, 3.2f);
+            const float depth = std::clamp(damage * .065f, .4f, 3.2f) * intensity;
             return rig->applyInwardDent(*vertices, origin + ray * first, radius, depth);
         }
         catch (const std::exception& error)

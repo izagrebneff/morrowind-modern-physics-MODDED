@@ -18,6 +18,10 @@ namespace Settings
         SettingValue<int> mDirectionalThreshold{ mIndex, "Modern Physics", "directional threshold" };
         SettingValue<int> mDirectionalTimeout{ mIndex, "Modern Physics", "directional timeout" };
 
+        SettingValue<bool> mDynamicDamage{ mIndex, "Modern Physics", "dynamic damage" };
+        SettingValue<bool> mArmorDents{ mIndex, "Modern Physics", "armor dents" };
+        SettingValue<int> mArmorDentIntensity{ mIndex, "Modern Physics", "armor dent intensity" };
+
         SettingValue<bool> mBloodDecals{ mIndex, "Modern Physics", "blood decals" };
         SettingValue<bool> mBloodNpcs{ mIndex, "Modern Physics", "blood npcs" };
         SettingValue<bool> mBloodCreatures{ mIndex, "Modern Physics", "blood creatures" };
