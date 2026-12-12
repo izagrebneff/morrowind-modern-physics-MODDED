@@ -64,9 +64,7 @@ namespace MWMechanics
         if (weapon.empty())
             return VisualImpactKind::Blunt;
 
-        const auto* store = MWBase::Environment::get().getESMStore();
-        if (!store)
-            return VisualImpactKind::Unknown;
+        const auto store = MWBase::Environment::get().getESMStore();
         const auto* record = store->get<ESM::Weapon>().search(weapon);
         if (!record)
             return VisualImpactKind::Unknown;
