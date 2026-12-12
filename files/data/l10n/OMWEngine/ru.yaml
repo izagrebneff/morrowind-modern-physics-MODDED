@@ -362,3 +362,8 @@ DynamicDamageEnabled: "Динамические повреждения (новы
 DynamicDamageArmor: "Вмятины доспехов"
 ArmorDentIntensity: "Интенсивность вмятин"
 ArmorDentIntensityValue: "Интенсивность вмятин: {value}%"
+
+DynamicDamageBody: "Деформация тела"
+DynamicDamageCreatures: "Деформация существ"
+BodyDentIntensity: "Интенсивность деформации тела"
+BodyDentIntensityValue: "Интенсивность деформации тела: {value}%"

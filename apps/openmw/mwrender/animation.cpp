@@ -2060,13 +2060,15 @@ namespace MWRender
         }
     }
 
-    bool Animation::addArmorDent(const osg::Vec3f& position, const osg::Vec3f& outward, float damage)
+    bool Animation::addImpactDeformation(const osg::Vec3f& position, const osg::Vec3f& outward, float damage, bool allowBody)
     {
         const auto& cfg = Settings::modernPhysics();
-        const float intensity = std::clamp(static_cast<int>(cfg.mArmorDentIntensity), 0, 200) / 100.f;
+        const float armorIntensity = std::clamp(static_cast<int>(cfg.mArmorDentIntensity), 0, 200) / 100.f;
+        const float bodyIntensity = std::clamp(static_cast<int>(cfg.mBodyDentIntensity), 0, 200) / 100.f;
         auto* npc = dynamic_cast<NpcAnimation*>(this);
-        if (!cfg.mDynamicDamage || !cfg.mArmorDents || intensity <= 0.f
-            || !npc || !mObjectRoot || !std::isfinite(damage) || damage < 4.f)
+        if (!cfg.mDynamicDamage || !mObjectRoot || !std::isfinite(damage) || damage < 4.f
+            || ((!cfg.mArmorDents || armorIntensity <= 0.f)
+                && (!cfg.mBodyDents || !allowBody || bodyIntensity <= 0.f)))
             return false;
         osg::Vec3f normal = outward;
         if (!(normal.normalize() > 1e-4f))
@@ -2074,6 +2076,7 @@ namespace MWRender
         try
         {
             std::vector<Surface> surfaces;
+            if (npc)
             for (int part = 0; part < ESM::PRT_Count; ++part)
             {
                 if (part == ESM::PRT_Weapon || part == ESM::PRT_Shield || part == ESM::PRT_Hair)
@@ -2083,6 +2086,11 @@ namespace MWRender
                     SurfacesVisitor visitor(surfaces, part, {});
                     visitor.collect(holder->getNode().get());
                 }
+            }
+            else if (allowBody && cfg.mBodyDents && cfg.mCreatureDents)
+            {
+                SurfacesVisitor visitor(surfaces, 0, {});
+                visitor.collect(mObjectRoot.get());
             }
             const auto bones = [this](std::string_view name) { return getBoneWorldMatrix(name); };
             const osg::Vec3f origin = position + normal * 45.f;
@@ -2122,23 +2130,36 @@ namespace MWRender
             if (!selected || !selectedPose || std::abs(first - 45.f) > 30.f)
                 return false;
             auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(selected->drawable.get());
-             const int slot = npc->getSlot(selected->path);
-            if (slot < 0) return false;
-            const auto& inventory = mPtr.getClass().getInventoryStore(mPtr);
-            const auto item = inventory.getSlot(slot);
-            if (item == inventory.end() || item->getType() != ESM::Armor::sRecordId)
+             bool armor = false;
+            if (npc)
+            {
+                const int slot = npc->getSlot(selected->path);
+                if (slot >= 0)
+                {
+                    const auto& inventory = mPtr.getClass().getInventoryStore(mPtr);
+                    const auto item = inventory.getSlot(slot);
+                    if (item == inventory.end() || item->getType() != ESM::Armor::sRecordId)
+                        return false; // do not deform clothing or unrelated equipment
+                    armor = true;
+                }
+            }
+            if (armor ? (!cfg.mArmorDents || armorIntensity <= 0.f)
+                      : (!allowBody || !cfg.mBodyDents || bodyIntensity <= 0.f
+                          || (!npc && !cfg.mCreatureDents)))
                 return false;
             const auto* vertices = dynamic_cast<const osg::Vec3Array*>(selectedPose->getVertexArray());
             if (!vertices) return false;
-            const float radius = std::clamp(8.f + damage * .15f, 9.f, 19.f);
-            const float depth = std::clamp(damage * .065f, .4f, 3.2f) * intensity;
+            const float radius = armor ? std::clamp(8.f + damage * .15f, 9.f, 19.f)
+                                       : std::clamp(5.f + damage * .10f, 6.f, 12.f);
+            const float depth = armor ? std::clamp(damage * .065f, .4f, 3.2f) * armorIntensity
+                                      : std::clamp(damage * .025f, .15f, 1.0f) * bodyIntensity;
             if (rig)
                 return rig->applyInwardDent(*vertices, origin + ray * first, radius, depth);
             return dentRigidSurface(*selected, *vertices, origin + ray * first, radius, depth);
         }
         catch (const std::exception& error)
         {
-            Log(Debug::Warning) << "[DynamicDamage] Armor dent rejected: " << error.what();
+            Log(Debug::Warning) << "[DynamicDamage] Impact deformation rejected: " << error.what();
             return false;
         }
     }

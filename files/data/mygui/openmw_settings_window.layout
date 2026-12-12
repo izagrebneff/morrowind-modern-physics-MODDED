@@ -576,6 +576,18 @@
                     <Widget type="TextBox" skin="NormalText" position="0 0 352 18" name="ArmorDentIntensityText"><Property key="Caption" value="#{OMWEngine:ArmorDentIntensity}"/></Widget>
                     <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch"><Property key="Range" value="201"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="armor dent intensity"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="200"/><UserString key="SettingLabelWidget" value="ArmorDentIntensityText"/><UserString key="SettingLabelCaption" value="ArmorDentIntensityValue"/></Widget>
                 </Widget>
+                <Widget type="HBox" position="4 122 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="body dents"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DynamicDamageBody}"/></Widget>
+                </Widget>
+                <Widget type="HBox" position="4 152 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="creature dents"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:DynamicDamageCreatures}"/></Widget>
+                </Widget>
+                <Widget type="Widget" position="4 188 352 45" align="Left Top HStretch">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" name="BodyDentIntensityText"><Property key="Caption" value="#{OMWEngine:BodyDentIntensity}"/></Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top HStretch"><Property key="Range" value="201"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="body dent intensity"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="200"/><UserString key="SettingLabelWidget" value="BodyDentIntensityText"/><UserString key="SettingLabelCaption" value="BodyDentIntensityValue"/></Widget>
+                </Widget>
             </Widget>
             <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:DirectionalCombatTab} "/>

@@ -709,8 +709,7 @@ namespace MWLua
                         if (auto* impact = after.getNewVisualImpact(impactRevision))
                         {
                             localizeVisualImpact(victim, *impact, *hitPosition, attackType);
-                            if (Settings::modernPhysics().mDynamicDamage && Settings::modernPhysics().mArmorDents
-                                && static_cast<int>(Settings::modernPhysics().mArmorDentIntensity) > 0
+                            if (Settings::modernPhysics().mDynamicDamage
                                 && impact->mKind == MWMechanics::VisualImpactKind::Blunt && !attackerPtr.isEmpty()
                                 && !impact->mWeapon.empty() && impact->mWorldPoint)
                             {
@@ -718,7 +717,8 @@ namespace MWLua
                                 osg::Vec3f eye = attackerPtr.getRefData().getPosition().asVec3();
                                 eye.z() += world->getHalfExtents(attackerPtr, true).z() * 1.7f;
                                 if (auto* animation = world->getAnimation(victim))
-                                    animation->addArmorDent(*hitPosition, eye - *hitPosition, impact->mDamage);
+                                    animation->addImpactDeformation(*hitPosition, eye - *hitPosition, impact->mDamage,
+                                        Settings::modernPhysics().mBodyDents && allowsMeleeBloodDecal(victim));
                             }
                         }
                     }

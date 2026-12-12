@@ -363,3 +363,8 @@ DynamicDamageEnabled: "Dynamic damage (new hits)"
 DynamicDamageArmor: "Armor dents"
 ArmorDentIntensity: "Dent intensity"
 ArmorDentIntensityValue: "Dent intensity: {value}%"
+
+DynamicDamageBody: "Body deformation"
+DynamicDamageCreatures: "Creature deformation"
+BodyDentIntensity: "Body deformation intensity"
+BodyDentIntensityValue: "Body deformation intensity: {value}%"

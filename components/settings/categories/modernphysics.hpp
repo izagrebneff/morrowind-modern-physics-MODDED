@@ -21,6 +21,9 @@ namespace Settings
         SettingValue<bool> mDynamicDamage{ mIndex, "Modern Physics", "dynamic damage" };
         SettingValue<bool> mArmorDents{ mIndex, "Modern Physics", "armor dents" };
         SettingValue<int> mArmorDentIntensity{ mIndex, "Modern Physics", "armor dent intensity" };
+        SettingValue<bool> mBodyDents{ mIndex, "Modern Physics", "body dents" };
+        SettingValue<bool> mCreatureDents{ mIndex, "Modern Physics", "creature dents" };
+        SettingValue<int> mBodyDentIntensity{ mIndex, "Modern Physics", "body dent intensity" };
 
         SettingValue<bool> mBloodDecals{ mIndex, "Modern Physics", "blood decals" };
         SettingValue<bool> mBloodNpcs{ mIndex, "Modern Physics", "blood npcs" };
