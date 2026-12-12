@@ -1015,6 +1015,15 @@ namespace MWMechanics
     {
         if (mAnimation)
         {
+            if (mLivingRagdollTime > 0.f && !mPtr.getClass().getCreatureStats(mPtr).isDead())
+            {
+                auto* world = MWBase::Environment::get().getWorld();
+                world->removeRagdoll(mPtr);
+                world->enableActorCollision(mPtr, true);
+                mPtr.getClass().getCreatureStats(mPtr).setKnockedDown(false);
+                mLivingRagdollTime = 0.f;
+                mRagdoll = false;
+            }
             persistAnimationState();
             mAnimation->setTextKeyListener(nullptr);
             mAnimation = nullptr;
@@ -2069,6 +2078,88 @@ namespace MWMechanics
         MWBase::World* world = MWBase::Environment::get().getWorld();
         MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();
         const MWWorld::Class& cls = mPtr.getClass();
+        // Living knockdowns use the same articulated bodies, but never save a corpse pose.
+        if (cls.isNpc() && mPtr != getPlayer())
+        {
+            auto& stats = cls.getCreatureStats(mPtr);
+            osg::Vec3f kick;
+            const float requested = stats.takeLivingKnockdown(kick);
+            if (stats.isDead())
+            {
+                mLivingRagdollTime = 0.f;
+                mLivingRecoveryGroup.clear();
+            }
+            else
+            {
+                if (requested > 0.f && !mRagdoll && mLivingRecoveryGroup.empty()
+                    && Settings::modernPhysics().mLivingKnockdown && !isScriptedAnimPlaying()
+                    && world->makeRagdoll(mPtr, kick, false, false))
+                {
+                    mLivingRagdollTime = requested;
+                    mRagdoll = true;
+                    resetCurrentMovementState();
+                    resetCurrentWeaponState();
+                    resetCurrentHitState();
+                    resetCurrentIdleState();
+                    resetCurrentJumpState();
+                    mAnimation->stopAllAnimations();
+                    mReadyToHit = false;
+                    stats.setAttackingOrSpell(false);
+                    world->enableActorCollision(mPtr, false);
+                }
+                if (mLivingRagdollTime > 0.f)
+                {
+                    mLivingRagdollTime -= duration;
+                    const auto poses = world->getRagdollBonePoses(mPtr);
+                    stats.setKnockedDown(true);
+                    stats.setAttackingOrSpell(false);
+                    if (mLivingRagdollTime > 0.f && !poses.empty() && Settings::modernPhysics().mLivingKnockdown)
+                    {
+                        for (const auto& [bone, matrix] : poses)
+                            if (!bone.empty()) mAnimation->setBoneWorldMatrix(bone, matrix);
+                        world->queueMovement(mPtr, osg::Vec3f());
+                        return;
+                    }
+                    bool faceUp = true;
+                    for (const auto& [bone, matrix] : poses)
+                        if (bone == "Bip01 Spine1")
+                        {
+                            faceUp = matrix(1,2) >= 0.f;
+                            break;
+                        }
+                    mLivingRagdollTime = 0.f;
+                    world->removeRagdoll(mPtr);
+                    mRagdoll = false;
+                    world->adjustPosition(mPtr, false);
+                    world->enableActorCollision(mPtr, true);
+                    stats.setRagdollPose({});
+                    mLivingRecoveryGroup = world->isSwimming(mPtr) ? "idleswim"
+                        : (faceUp ? "brutal_standup_back" : "brutal_standup_front");
+                    if (!mAnimation->hasAnimation(mLivingRecoveryGroup))
+                        mLivingRecoveryGroup = mAnimation->hasAnimation("knockdown") ? "knockdown" : "";
+                    if (mLivingRecoveryGroup.empty()) stats.setKnockedDown(false);
+                    if (!mLivingRecoveryGroup.empty())
+                        mAnimation->play(mLivingRecoveryGroup, Priority_Hit, MWRender::BlendMask_All, true, 1.f,
+                            mLivingRecoveryGroup == "knockdown" ? "loop stop" : "start", "stop", 0.f, 0, false);
+                }
+                if (!mLivingRecoveryGroup.empty())
+                {
+                    if (mAnimation->isPlaying(mLivingRecoveryGroup))
+                    {
+                        stats.setKnockedDown(true);
+                        stats.setAttackingOrSpell(false);
+                        mAnimation->runAnimation(duration);
+                        world->queueMovement(mPtr, osg::Vec3f());
+                        return;
+                    }
+                    mLivingRecoveryGroup.clear();
+                    stats.setKnockedDown(false);
+                    resetCurrentIdleState();
+                }
+                if (!mRagdoll && mLivingRagdollTime == 0.f && requested > 0.f)
+                    stats.setKnockedDown(false);
+            }
+        }
         osg::Vec3f movement(0.f, 0.f, 0.f);
         bool isMoving = false;
         float speed = 0.f;

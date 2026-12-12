@@ -21,6 +21,9 @@
 #include "apps/openmw/mwmechanics/actorutil.hpp"
 #include "apps/openmw/mwmechanics/creaturestats.hpp"
 #include "apps/openmw/mwmechanics/drawstate.hpp"
+#include "apps/openmw/mwmechanics/weapontype.hpp"
+#include <components/esm3/loadskil.hpp>
+#include <components/esm3/loadattr.hpp>
 #include "apps/openmw/mwworld/class.hpp"
 #include "apps/openmw/mwworld/player.hpp"
 #include "apps/openmw/mwworld/inventorystore.hpp"
@@ -647,6 +650,7 @@ namespace MWLua
                     attacker = options.get<sol::optional<Object>>("attacker"), weaponId,
                     successful = options.get<bool>("successful"), sourceType = sourceType,
                     hitPosition = options.get<sol::optional<osg::Vec3f>>("hitPos"),
+                    windUp = options.get_or<float>("windUp", options.get_or<float>("strength", 0.f)),
                     ammo = ESM::RefId::deserializeText(ammoId)] {
                     MWWorld::Ptr attackerPtr;
                     MWWorld::Ptr weaponPtr;
@@ -661,6 +665,43 @@ namespace MWLua
                     if (!wasDead && successful && hitPosition
                         && (sourceType == MWMechanics::DamageSourceType::Melee || sourceType == MWMechanics::DamageSourceType::Ranged))
                         applyPhysicalBlood(victim, attackerPtr, weaponId, sourceType, *hitPosition, healthBefore, fatigueBefore);
+                    const auto& cfg = Settings::modernPhysics();
+                    if (cfg.mLivingKnockdown && successful && !wasDead && sourceType == MWMechanics::DamageSourceType::Melee
+                        && victim.getClass().isNpc() && victim != MWMechanics::getPlayer()
+                        && !attackerPtr.isEmpty() && attackerPtr.getClass().isNpc())
+                    {
+                        auto& stats = victim.getClass().getCreatureStats(victim);
+                        if (!stats.isDead() && (stats.getHealth().getCurrent() < healthBefore
+                            || stats.getFatigue().getCurrent() < fatigueBefore))
+                        {
+                            const bool unarmed = weaponId.empty();
+                            const auto* weapon = unarmed ? nullptr : MWBase::Environment::get().getWorld()->getStore().get<ESM::Weapon>().search(weaponId);
+                            const auto* type = MWMechanics::getWeaponType(unarmed ? ESM::WeaponType::HandToHand
+                                : (weapon ? weapon->mData.mType : ESM::WeaponType::Spell));
+                            if ((unarmed && cfg.mLivingKnockdownUnarmed) || (weapon && cfg.mLivingKnockdownTwoHanded
+                                && type->mWeaponClass == ESM::WeaponType::Melee && (type->mFlags & ESM::WeaponType::TwoHanded)
+                                && windUp >= .75f))
+                            {
+                                const float strength = std::clamp(static_cast<float>(attackerPtr.getClass().getCreatureStats(attackerPtr)
+                                    .getAttribute(ESM::Attribute::Strength).getModified()), 0.f, 150.f);
+                                const float skill = std::clamp(static_cast<float>(attackerPtr.getClass().getSkill(attackerPtr, type->mSkill)), 0.f, 150.f);
+                                const float ability = (.55f*strength + .45f*skill)/100.f;
+                                const float chance = std::clamp(ability*static_cast<int>(cfg.mLivingKnockdownChance)*(unarmed ? .65f : 1.f), 0.f, 95.f);
+                                static thread_local std::mt19937 knockRng(std::random_device{}());
+                                if (std::uniform_real_distribution<float>(0.f,100.f)(knockRng) < chance)
+                                {
+                                    osg::Vec3f direction = victim.getRefData().getPosition().asVec3()-attackerPtr.getRefData().getPosition().asVec3();
+                                    direction.z() = 0.f;
+                                    if (direction.normalize() > .001f)
+                                    {
+                                        const float force = (110.f + 240.f*ability)*static_cast<int>(cfg.mLivingKnockdownForce)/100.f;
+                                        direction.z() = .22f;
+                                        stats.requestLivingKnockdown(direction*force, std::uniform_real_distribution<float>(3.f,5.f)(knockRng));
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (sourceType == MWMechanics::DamageSourceType::Ranged && successful && hitPosition && !ammo.empty())
                         MWMechanics::finishProjectileHit(victim, ammo, *hitPosition,
                             !wasDead && victim.getClass().getCreatureStats(victim).isDead());

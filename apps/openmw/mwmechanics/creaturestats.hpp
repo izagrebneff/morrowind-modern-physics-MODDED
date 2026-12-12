@@ -68,6 +68,8 @@ namespace MWMechanics
         bool mKnockdownOverOneFrame = false;
         bool mHitRecovery = false;
         bool mBlock = false;
+        osg::Vec3f mLivingKnockdownKick;
+        float mLivingKnockdownDuration = 0.f;
         osg::Vec3f mDeathKick; // how the killing blow throws the body
         bool mMagicDeathKick = false; // transient; use a whole-body launch for fatal spells
         float mMeleeSwingSide = 0.f; // transient: -1 left, +1 right, 0 unknown
@@ -252,6 +254,18 @@ namespace MWMechanics
         bool getBlock() const;
 
         /// How the killing blow throws the body (velocity change; not saved).
+        void requestLivingKnockdown(const osg::Vec3f& kick, float duration)
+        {
+            mLivingKnockdownKick = kick;
+            mLivingKnockdownDuration = duration;
+        }
+        float takeLivingKnockdown(osg::Vec3f& kick)
+        {
+            kick = mLivingKnockdownKick;
+            const float duration = mLivingKnockdownDuration;
+            mLivingKnockdownDuration = 0.f;
+            return duration;
+        }
         void setDeathKick(const osg::Vec3f& kick, bool magic = false)
         {
             mDeathKick = kick;

@@ -39,6 +39,11 @@ namespace Settings
         SettingValue<int> mWeaponBloodBrightnessOrange{ mIndex, "Modern Physics", "weapon blood brightness orange" };
         SettingValue<int> mWeaponBloodBrightnessDark{ mIndex, "Modern Physics", "weapon blood brightness dark" };
         SettingValue<int> mBloodBrightnessRed{ mIndex, "Modern Physics", "blood brightness red" };
+        SettingValue<bool> mLivingKnockdown{ mIndex, "Modern Physics", "living knockdown" };
+        SettingValue<bool> mLivingKnockdownUnarmed{ mIndex, "Modern Physics", "living knockdown unarmed" };
+        SettingValue<bool> mLivingKnockdownTwoHanded{ mIndex, "Modern Physics", "living knockdown two handed" };
+        SettingValue<int> mLivingKnockdownChance{ mIndex, "Modern Physics", "living knockdown chance" };
+        SettingValue<int> mLivingKnockdownForce{ mIndex, "Modern Physics", "living knockdown force" };
         SettingValue<int> mBloodSaturationRed{ mIndex, "Modern Physics", "blood saturation red" };
         SettingValue<int> mBloodSaturationGreen{ mIndex, "Modern Physics", "blood saturation green" };
         SettingValue<int> mBloodSaturationBlue{ mIndex, "Modern Physics", "blood saturation blue" };

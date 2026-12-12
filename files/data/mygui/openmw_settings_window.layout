@@ -5,6 +5,29 @@
         <Widget type="TabControl" skin="TabControl" position="8 8 368 405" align="Stretch" name="SettingsTab">
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
+                <Property key="Caption" value=" #{OMWEngine:LivingKnockdownTab} "/>
+                <Widget type="HBox" position="4 4 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="living knockdown"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:LivingKnockdown}"/></Widget>
+                </Widget>
+                <Widget type="HBox" position="4 34 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="living knockdown two handed"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:LivingKnockdownTwoHanded}"/></Widget>
+                </Widget>
+                <Widget type="HBox" position="4 64 340 28">
+                    <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 24 24" align="Left Top"><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="living knockdown unarmed"/><UserString key="SettingType" value="CheckButton"/></Widget>
+                    <Widget type="AutoSizedTextBox" skin="SandText" position="28 4 95 16" align="Left Top"><Property key="Caption" value="#{OMWEngine:LivingKnockdownUnarmed}"/></Widget>
+                </Widget>
+                <Widget type="Widget" position="4 104 352 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="LivingKnockdownChanceText"><Property key="Caption" value="#{OMWEngine:LivingKnockdownChance}"/></Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top"><Property key="Range" value="101"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="living knockdown chance"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="100"/><UserString key="SettingLabelWidget" value="LivingKnockdownChanceText"/><UserString key="SettingLabelCaption" value="LivingKnockdownChanceValue"/></Widget>
+                </Widget>
+                <Widget type="Widget" position="4 153 352 45" align="Left Top">
+                    <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="Left Top" name="LivingKnockdownForceText"><Property key="Caption" value="#{OMWEngine:LivingKnockdownForce}"/></Widget>
+                    <Widget type="ScrollBar" skin="MW_HScroll" position="0 23 352 14" align="Left Top"><Property key="Range" value="201"/><Property key="Page" value="1"/><Property key="WheelPage" value="1"/><UserString key="SettingType" value="Slider"/><UserString key="SettingCategory" value="Modern Physics"/><UserString key="SettingName" value="living knockdown force"/><UserString key="SettingValueType" value="Integer"/><UserString key="SettingMin" value="0"/><UserString key="SettingMax" value="200"/><UserString key="SettingLabelWidget" value="LivingKnockdownForceText"/><UserString key="SettingLabelCaption" value="LivingKnockdownForceValue"/></Widget>
+                </Widget>
+            </Widget>
+            <Widget type="TabItem">
                 <Property key="Caption" value=" #{OMWEngine:BloodDecalsTab} "/>
                 <Widget type="ScrollView" skin="MW_ScrollViewVH" position="0 0 368 380" align="Stretch" name="BloodSettingsScroll">
                     <Property key="CanvasAlign" value="Left Top"/>
