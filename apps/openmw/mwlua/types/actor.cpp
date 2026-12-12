@@ -688,7 +688,7 @@ namespace MWLua
                     attacker = options.get<sol::optional<Object>>("attacker"), weaponId,
                     successful = options.get<bool>("successful"), sourceType = sourceType,
                     hitPosition = options.get<sol::optional<osg::Vec3f>>("hitPos"),
-                    attackType = options.get_or<int>("type", -1),
+                    attackType = options.get<sol::optional<int>>("type").value_or(-1),
                     ammo = ESM::RefId::deserializeText(ammoId)] {
                     MWWorld::Ptr attackerPtr;
                     MWWorld::Ptr weaponPtr;
