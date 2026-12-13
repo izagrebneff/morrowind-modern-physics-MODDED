@@ -645,12 +645,14 @@ namespace MWLua
                 }
             }
 
+            const float windUp = options.get<sol::optional<float>>("windUp").value_or(
+                options.get<sol::optional<float>>("strength").value_or(0.f));
             context.mLuaManager->addAction(
                 [self = Object(self), damages = std::move(damageCpp),
                     attacker = options.get<sol::optional<Object>>("attacker"), weaponId,
                     successful = options.get<bool>("successful"), sourceType = sourceType,
                     hitPosition = options.get<sol::optional<osg::Vec3f>>("hitPos"),
-                    windUp = options.get_or<float>("windUp", options.get_or<float>("strength", 0.f)),
+                    windUp,
                     ammo = ESM::RefId::deserializeText(ammoId)] {
                     MWWorld::Ptr attackerPtr;
                     MWWorld::Ptr weaponPtr;
@@ -678,9 +680,9 @@ namespace MWLua
                             const auto* weapon = unarmed ? nullptr : MWBase::Environment::get().getWorld()->getStore().get<ESM::Weapon>().search(weaponId);
                             const auto* type = MWMechanics::getWeaponType(unarmed ? ESM::WeaponType::HandToHand
                                 : (weapon ? weapon->mData.mType : ESM::WeaponType::Spell));
-                            if ((unarmed && cfg.mLivingKnockdownUnarmed) || (weapon && cfg.mLivingKnockdownTwoHanded
+                            if (type && ((unarmed && cfg.mLivingKnockdownUnarmed) || (weapon && cfg.mLivingKnockdownTwoHanded
                                 && type->mWeaponClass == ESM::WeaponType::Melee && (type->mFlags & ESM::WeaponType::TwoHanded)
-                                && windUp >= .75f))
+                                && windUp >= .75f)))
                             {
                                 const float strength = std::clamp(static_cast<float>(attackerPtr.getClass().getCreatureStats(attackerPtr)
                                     .getAttribute(ESM::Attribute::Strength).getModified()), 0.f, 150.f);
