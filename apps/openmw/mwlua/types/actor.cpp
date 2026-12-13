@@ -23,7 +23,7 @@
 #include "apps/openmw/mwmechanics/drawstate.hpp"
 #include "apps/openmw/mwmechanics/weapontype.hpp"
 #include <components/esm3/loadskil.hpp>
-#include <components/esm3/loadattr.hpp>
+#include <components/esm/attr.hpp>
 #include "apps/openmw/mwworld/class.hpp"
 #include "apps/openmw/mwworld/player.hpp"
 #include "apps/openmw/mwworld/inventorystore.hpp"
