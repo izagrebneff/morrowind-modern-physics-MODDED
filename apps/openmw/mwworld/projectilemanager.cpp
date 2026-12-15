@@ -637,7 +637,7 @@ namespace MWWorld
             if (!hitActor && !hasAreaEnchantment(projectilePtr))
             {
                 // Fixed things made of something soft enough (wood, plants, earth) catch it. It glances off stone
-                // and metal, and off loose items, doors and water.
+                // and metal, and off loose items and doors. Water absorbs the impact instead.
                 bool stick = false;
                 MWWorld::Material material = MWWorld::Material::Unknown;
                 osg::Vec3f stickPoint = hitPosition;
@@ -682,7 +682,8 @@ namespace MWWorld
                     material = MWWorld::classifySurface(
                         {}, target.getClass().getCorrectedModel(target).value(), MWWorld::Material::Wood);
                 placeMissedProjectile(projectileState, stick || offItem ? stickPoint : osg::Vec3f(hitPosition),
-                    Misc::Convert::toOsg(projectile->getHitNormal()), stick, offItem ? itemBounce : surfaceBounce);
+                    Misc::Convert::toOsg(projectile->getHitNormal()), stick,
+                    projectile->getHitWater() ? 0.f : (offItem ? itemBounce : surfaceBounce));
 
                 // Heard where it hit. (Items and water have their own sounds.)
                 if (!offItem && (hitTerrain || hitStatic || material != MWWorld::Material::Unknown))
