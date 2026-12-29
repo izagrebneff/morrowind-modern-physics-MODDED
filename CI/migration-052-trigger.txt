@@ -1,1 +1,1 @@
-Temporary trigger for the OpenMW 0.52.0 migration. Retry after preserving the fork's CI workflows.
+Temporary trigger for the OpenMW 0.52.0 migration merge using the ARM runner.
