@@ -14,7 +14,7 @@ jobs:
       - name: Checkout migration branch
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref_name }}
+          ref: migration/openmw-0.52.0
           fetch-depth: 0
 
       - name: Fetch official OpenMW release
@@ -24,15 +24,18 @@ jobs:
           git fetch --no-tags upstream refs/tags/openmw-0.52.0
 
       - name: Merge official release into the fork
+        id: merge-upstream
+        continue-on-error: true
         shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git merge --no-ff --no-edit -m "Merge upstream OpenMW 0.52.0" FETCH_HEAD
+        run: git merge --no-ff --no-edit -m "Merge upstream OpenMW 0.52.0" FETCH_HEAD
 
+      - name: Resolve known integration conflicts
+        id: resolve-conflicts
+        shell: bash
+        run: python3 CI/migrate_openmw_052_resolve.py
 
-      - name: Capture merge conflict inputs
-        if: failure()
+      - name: Capture unresolved merge inputs
+        if: failure() && steps.resolve-conflicts.outcome == 'failure'
         shell: bash
         run: |
           mkdir -p conflict-report/base conflict-report/ours conflict-report/theirs conflict-report/markers
@@ -48,8 +51,8 @@ jobs:
             cp "$path" "conflict-report/markers/$safe_path" 2>/dev/null || true
           done < conflict-report/conflicted-files.txt
 
-      - name: Upload merge conflict report
-        if: failure()
+      - name: Upload unresolved merge report
+        if: failure() && steps.resolve-conflicts.outcome == 'failure'
         uses: actions/upload-artifact@v6
         with:
           name: openmw-052-merge-conflicts
@@ -57,6 +60,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Push migration merge
+      - name: Commit and push the merged migration branch
         shell: bash
-        run: git push origin "HEAD:${GITHUB_REF_NAME}"
+        run: |
+          if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+            git commit -m "Merge OpenMW 0.52.0 with custom physics integrations"
+          fi
+          git push origin HEAD:migration/openmw-0.52.0
