@@ -47,7 +47,7 @@ namespace Resource
 
 namespace SceneUtil
 {
-    class KeyframeHolder;
+    struct KeyframeHolder;
     class KeyframeController;
     class LightSource;
     class LightListCallback;
@@ -114,7 +114,7 @@ namespace MWRender
         std::string mBoneName;
     };
 
-    class Animation : public osg::Referenced
+    class Animation
     {
     public:
         using BlendMask = MWRender::BlendMask;
@@ -355,7 +355,7 @@ namespace MWRender
         inline osg::Callback* handleBlendTransform(const osg::ref_ptr<osg::Node>& node,
             osg::ref_ptr<SceneUtil::KeyframeController> keyframeController,
             std::map<osg::ref_ptr<osg::Node>, osg::ref_ptr<ControllerType>>& blendControllers,
-            const AnimBlendStateData& stateData, const osg::ref_ptr<const SceneUtil::AnimBlendRules>& blendRules,
+            const AnimBlendStateData& stateData, const std::shared_ptr<const SceneUtil::AnimBlendRules>& blendRules,
             const AnimState& active);
 
         void animationEnded(AnimState& state) const;
@@ -566,6 +566,14 @@ namespace MWRender
         /// Remove all the stuck projectiles shown.
         void removeStuckProjectiles();
         size_t getStuckProjectileCount() const { return mStuckProjectiles.size(); }
+
+        bool hasNode(std::string_view name) const { return getNode(name) != nullptr; }
+
+        /// Return the world transform of the node with the specified name, or nothing if not existing.
+        std::optional<osg::Matrixf> getNodeWorldTransform(std::string_view name) const;
+
+        /// Return the world transform of the head: the "Head" node if there is one, otherwise "Bip01 Head".
+        std::optional<osg::Matrixf> getHeadWorldTransform() const;
 
         MWWorld::MovementDirectionFlags getSupportedMovementDirections(
             std::span<const std::string_view> prefixes) const;

@@ -769,21 +769,28 @@ namespace LuaUtil
 
     void ScriptsContainer::updateTimerQueue(std::vector<Timer>& timerQueue, double time)
     {
+        // Timers set up by these callbacks wait for the next update, even with no delay. Running them
+        // here would never end for a callback that sets itself up again.
+        std::vector<Timer> dueTimers;
         while (!timerQueue.empty() && timerQueue.front().mTime <= time)
         {
             std::pop_heap(timerQueue.begin(), timerQueue.end());
-            Timer timer = std::move(timerQueue.back());
+            dueTimers.push_back(std::move(timerQueue.back()));
             timerQueue.pop_back();
-            callTimer(timer);
         }
+        for (const Timer& timer : dueTimers)
+            callTimer(timer);
     }
 
-    void ScriptsContainer::processTimers(double simulationTime, double gameTime, double realTime)
+    void ScriptsContainer::processTimers(double simulationTime, double gameTime, double realTime, bool isPaused)
     {
         mLua.protectedCall([&](LuaView& view) {
             LoadedData& data = ensureLoaded();
-            updateTimerQueue(data.mSimulationTimersQueue, simulationTime);
-            updateTimerQueue(data.mGameTimersQueue, gameTime);
+            if (!isPaused)
+            {
+                updateTimerQueue(data.mSimulationTimersQueue, simulationTime);
+                updateTimerQueue(data.mGameTimersQueue, gameTime);
+            }
             updateTimerQueue(data.mRealTimeTimersQueue, realTime);
         });
     }
