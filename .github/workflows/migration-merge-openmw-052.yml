@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - 'migration/openmw-0.52.0'
+      - 'migration/merge-runner-052'
 
 permissions:
   contents: write
 
 jobs:
   merge-upstream:
-    if: github.event.head_commit.message == 'ci: merge upstream OpenMW 0.52.0'
+    if: github.event.head_commit.message == 'ci: execute upstream merge'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout migration branch
