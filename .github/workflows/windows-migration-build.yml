@@ -1,0 +1,25 @@
+name: Windows migration build
+
+on:
+  push:
+    branches:
+      - migration/openmw-0.52.0
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-migration-build
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC 2022)
+    uses: ./.github/workflows/windows.yml
+    with:
+      image: "2022"
+      msvc: "2022"
+      build-type: RelWithDebInfo
+      package: false
+      release: false
