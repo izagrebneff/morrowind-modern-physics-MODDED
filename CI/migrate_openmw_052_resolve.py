@@ -178,6 +178,8 @@ def main() -> None:
         Path(path).write_text(content, encoding="utf-8")
 
     if not dry_run:
+        # CI workflows are maintained by this fork; do not replace them as part of the engine merge.
+        subprocess.run(["git", "checkout", "HEAD", "--", ".github/workflows"], check=True)
         subprocess.run(["git", "add", "--", *resolved.keys()], check=True)
         unmerged = subprocess.check_output(
             ["git", "diff", "--name-only", "--diff-filter=U"], text=True
