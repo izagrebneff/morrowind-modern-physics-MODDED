@@ -2,15 +2,13 @@ name: One-time OpenMW 0.52.0 migration merge
 
 on:
   push:
-    branches:
-      - 'migration/merge-runner-052b'
-      - 'migration/conflict-report-052'
 
 permissions:
   contents: write
 
 jobs:
   merge-upstream:
+    if: github.ref_name == 'migration/conflict-report-052'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout migration branch
