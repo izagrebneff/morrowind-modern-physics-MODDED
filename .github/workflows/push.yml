@@ -93,7 +93,6 @@ jobs:
       image: ${{ matrix.args.image }}
 
   Windows:
-    needs: preflight
     strategy:
       fail-fast: true
       matrix:
