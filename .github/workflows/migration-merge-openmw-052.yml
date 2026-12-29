@@ -1,0 +1,36 @@
+name: One-time OpenMW 0.52.0 migration merge
+
+on:
+  push:
+    branches:
+      - 'migration/merge-runner-052b'
+
+permissions:
+  contents: write
+
+jobs:
+  merge-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Fetch official OpenMW release
+        shell: bash
+        run: |
+          git remote add upstream https://github.com/OpenMW/openmw.git
+          git fetch --no-tags upstream refs/tags/openmw-0.52.0
+
+      - name: Merge official release into the fork
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff --no-edit -m "Merge upstream OpenMW 0.52.0" FETCH_HEAD
+
+      - name: Push migration merge
+        shell: bash
+        run: git push origin "HEAD:${GITHUB_REF_NAME}"
