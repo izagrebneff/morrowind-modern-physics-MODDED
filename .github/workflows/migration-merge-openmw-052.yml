@@ -2,15 +2,13 @@ name: One-time OpenMW 0.52.0 migration merge
 
 on:
   push:
-    branches:
-      - 'migration/openmw-0.52.0'
-      - 'migration/merge-runner-052'
 
 permissions:
   contents: write
 
 jobs:
   merge-upstream:
+    if: github.ref_name == 'migration/conflict-report-052'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout migration branch
@@ -31,6 +29,33 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git merge --no-ff --no-edit -m "Merge upstream OpenMW 0.52.0" FETCH_HEAD
+
+
+      - name: Capture merge conflict inputs
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p conflict-report/base conflict-report/ours conflict-report/theirs conflict-report/markers
+          git status --short > conflict-report/status.txt
+          git diff --name-only --diff-filter=U > conflict-report/conflicted-files.txt
+          git diff --cc > conflict-report/combined.diff || true
+          git log --graph --oneline --decorate -20 > conflict-report/history.txt
+          while IFS= read -r path; do
+            safe_path=$(printf '%s' "$path" | tr '/' '_')
+            git show ":1:$path" > "conflict-report/base/$safe_path" 2>/dev/null || true
+            git show ":2:$path" > "conflict-report/ours/$safe_path" 2>/dev/null || true
+            git show ":3:$path" > "conflict-report/theirs/$safe_path" 2>/dev/null || true
+            cp "$path" "conflict-report/markers/$safe_path" 2>/dev/null || true
+          done < conflict-report/conflicted-files.txt
+
+      - name: Upload merge conflict report
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: openmw-052-merge-conflicts
+          path: conflict-report/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Push migration merge
         shell: bash
