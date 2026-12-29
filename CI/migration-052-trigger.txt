@@ -1,1 +1,1 @@
-Temporary trigger for the OpenMW 0.52.0 merge-conflict report. This file will be removed after migration.
+Temporary trigger for the OpenMW 0.52.0 merge-conflict report (retry). Remove after migration.
