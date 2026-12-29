@@ -37,6 +37,10 @@ jobs:
 
     - uses: actions/checkout@v6
 
+    - name: Validate physics-port interfaces
+      shell: bash
+      run: python CI/brutal_port_preflight.py
+
     - shell: bash
       name: Add deps version env to GITHUB_ENV, stripping comments
       run: |
