@@ -3,6 +3,7 @@
 
 #include <deque>
 #include <optional>
+#include <vector>
 
 #include <components/esm3/loadweap.hpp>
 
@@ -183,6 +184,7 @@ namespace MWMechanics
         osg::Vec3f mAttackHitPos;
         bool mAttackSuccess{ false };
         std::optional<float> mAttackHandStartRight; // attacking hand x relative to actor when wind-up began
+        std::vector<osg::Vec3f> mPreviousMeleeWeaponPoints;
 
         bool mSkipAnim{ false };
 
