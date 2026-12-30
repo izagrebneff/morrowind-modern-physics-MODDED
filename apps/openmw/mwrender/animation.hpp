@@ -19,6 +19,7 @@
 #include <components/vfs/pathutil.hpp>
 
 #include <osg/BoundingBox>
+#include <osg/Matrixf>
 #include <osg/Texture2D>
 #include <osg/Texture2DArray>
 #include <osg/Drawable>
@@ -578,6 +579,12 @@ namespace MWRender
         /// World-space sample points on the currently equipped melee weapon. Empty when unavailable.
         /// The returned point order is stable while the same weapon mesh remains equipped.
         virtual std::vector<osg::Vec3f> getMeleeWeaponSweepPoints() const { return {}; }
+        /// Return stable weapon-local sweep samples and the transform that places them in world space.
+        virtual bool getMeleeWeaponSweepPose(std::vector<osg::Vec3f>& localPoints, osg::Matrixf& worldTransform) const
+        {
+            localPoints.clear();
+            return false;
+        }
 
         MWWorld::MovementDirectionFlags getSupportedMovementDirections(
             std::span<const std::string_view> prefixes) const;
