@@ -1020,7 +1020,8 @@ namespace MWMechanics
             persistAnimationState();
             mAnimation->setTextKeyListener(nullptr);
             mAnimation = nullptr;
-            mPreviousMeleeWeaponPoints.clear();
+            mPreviousMeleeWeaponLocalPoints.clear();
+            mHasPreviousMeleeWeaponPose = false;
         }
     }
 
@@ -1306,8 +1307,10 @@ namespace MWMechanics
         // as the authoritative contact test. Keep the legacy evaluateHit path
         // when a weapon node or pose history is unavailable (e.g. hand-to-hand
         // and unsupported creature rigs).
-        const std::vector<osg::Vec3f> currentWeaponPoints = mAnimation->getMeleeWeaponSweepPoints();
-        if (!currentWeaponPoints.empty() && currentWeaponPoints.size() == mPreviousMeleeWeaponPoints.size())
+        std::vector<osg::Vec3f> currentLocalPoints;
+        osg::Matrixf currentTransform;
+        if (mAnimation->getMeleeWeaponSweepPose(currentLocalPoints, currentTransform) && mHasPreviousMeleeWeaponPose
+            && !currentLocalPoints.empty() && currentLocalPoints.size() == mPreviousMeleeWeaponLocalPoints.size())
         {
             mAttackSuccess = false;
             mAttackVictim = MWWorld::Ptr();
@@ -1316,32 +1319,70 @@ namespace MWMechanics
             if (rayCasting != nullptr)
             {
                 const std::vector<MWWorld::ConstPtr> ignore{ mPtr };
+                const osg::Vec3f previousTranslation = mPreviousMeleeWeaponTransform.getTrans();
+                const osg::Vec3f currentTranslation = currentTransform.getTrans();
+                const osg::Quat previousRotation = mPreviousMeleeWeaponTransform.getRotate();
+                const osg::Quat currentRotation = currentTransform.getRotate();
+                const osg::Vec3f previousScale = mPreviousMeleeWeaponTransform.getScale();
+                const osg::Vec3f currentScale = currentTransform.getScale();
+                const float rotationDot = std::abs(previousRotation.x() * currentRotation.x()
+                    + previousRotation.y() * currentRotation.y() + previousRotation.z() * currentRotation.z()
+                    + previousRotation.w() * currentRotation.w());
+                const float rotationAngle = 2.f * std::acos(std::clamp(rotationDot, 0.f, 1.f));
+                float maximumRadius = 0.f;
+                for (const osg::Vec3f& point : currentLocalPoints)
+                    maximumRadius = std::max(maximumRadius, point.length()
+                        * std::max({ std::abs(previousScale.x()), std::abs(previousScale.y()),
+                            std::abs(previousScale.z()), std::abs(currentScale.x()),
+                            std::abs(currentScale.y()), std::abs(currentScale.z()) }));
+
+                constexpr float maximumStepTravel = 12.f;
+                constexpr float maximumStepAngle = osg::DegreesToRadians(10.f);
+                const float estimatedTravel = (currentTranslation - previousTranslation).length()
+                    + maximumRadius * rotationAngle;
+                const int substeps = std::clamp(
+                    std::max(static_cast<int>(std::ceil(estimatedTravel / maximumStepTravel)),
+                        static_cast<int>(std::ceil(rotationAngle / maximumStepAngle))),
+                    1, 16);
+
                 float earliestContact = std::numeric_limits<float>::max();
-                for (std::size_t i = 0; i < currentWeaponPoints.size(); ++i)
+                osg::Matrixf previousStepTransform = mPreviousMeleeWeaponTransform;
+                for (int step = 1; step <= substeps; ++step)
                 {
-                    const osg::Vec3f& from = mPreviousMeleeWeaponPoints[i];
-                    const osg::Vec3f& to = currentWeaponPoints[i];
-                    const osg::Vec3f delta = to - from;
-                    const float lengthSquared = delta.length2();
-                    if (lengthSquared < 0.01f)
-                        continue;
+                    const float poseFraction = static_cast<float>(step) / static_cast<float>(substeps);
+                    const osg::Vec3f translation
+                        = previousTranslation * (1.f - poseFraction) + currentTranslation * poseFraction;
+                    const osg::Vec3f scale = previousScale * (1.f - poseFraction) + currentScale * poseFraction;
+                    osg::Quat rotation;
+                    rotation.slerp(poseFraction, previousRotation, currentRotation);
+                    const osg::Matrixf currentStepTransform = osg::Matrixf::scale(scale)
+                        * osg::Matrixf::rotate(rotation) * osg::Matrixf::translate(translation);
 
-                    const MWPhysics::RayCastingResult contact = rayCasting->castRay(from, to, ignore);
-                    if (!contact.mHit || contact.mHitObject.isEmpty() || !contact.mHitObject.getClass().isActor())
-                        continue;
-                    // Dead actors are handled by the existing ragdoll strike path
-                    // in knockObjectsWithMeleeAttack; don't route them through damage.
-                    if (contact.mHitObject.getClass().getCreatureStats(contact.mHitObject).isDead())
-                        continue;
+                    for (const osg::Vec3f& localPoint : currentLocalPoints)
+                    {
+                        const osg::Vec3f from = localPoint * previousStepTransform;
+                        const osg::Vec3f to = localPoint * currentStepTransform;
+                        const osg::Vec3f delta = to - from;
+                        const float lengthSquared = delta.length2();
+                        if (lengthSquared < 0.01f)
+                            continue;
+                        const MWPhysics::RayCastingResult contact = rayCasting->castRay(from, to, ignore);
+                        if (!contact.mHit || contact.mHitObject.isEmpty() || !contact.mHitObject.getClass().isActor())
+                            continue;
+                        if (contact.mHitObject.getClass().getCreatureStats(contact.mHitObject).isDead())
+                            continue;
 
-                    const float fraction = std::clamp(((contact.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
-                    if (fraction >= earliestContact)
-                        continue;
-
-                    earliestContact = fraction;
-                    mAttackVictim = contact.mHitObject;
-                    mAttackHitPos = contact.mHitPos;
-
+                        const float segmentFraction
+                            = std::clamp(((contact.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
+                        const float swingFraction
+                            = (static_cast<float>(step - 1) + segmentFraction) / static_cast<float>(substeps);
+                        if (swingFraction >= earliestContact)
+                            continue;
+                        earliestContact = swingFraction;
+                        mAttackVictim = contact.mHitObject;
+                        mAttackHitPos = contact.mHitPos;
+                    }
+                    previousStepTransform = currentStepTransform;
                 }
 
                 if (!mAttackVictim.isEmpty())
@@ -1398,9 +1439,11 @@ namespace MWMechanics
         {
             if (weapclass != ESM::WeaponType::Thrown)
             {
-                const std::vector<osg::Vec3f> weaponPoints = mAnimation->getMeleeWeaponSweepPoints();
-                const bool hasWeaponSweepHistory
-                    = !weaponPoints.empty() && weaponPoints.size() == mPreviousMeleeWeaponPoints.size();
+                std::vector<osg::Vec3f> localPoints;
+                osg::Matrixf weaponTransform;
+                const bool hasWeaponSweepHistory = mAnimation->getMeleeWeaponSweepPose(localPoints, weaponTransform)
+                    && mHasPreviousMeleeWeaponPose && !localPoints.empty()
+                    && localPoints.size() == mPreviousMeleeWeaponLocalPoints.size();
                 if (hasWeaponSweepHistory)
                 {
                     // The sweep will supply the actual victim and contact point
@@ -2661,23 +2704,38 @@ namespace MWMechanics
         // Keep the previous weapon pose for the next animation frame. Reset
         // across equipment changes or teleports so they cannot create a false
         // high-speed sweep through nearby actors.
-        std::vector<osg::Vec3f> weaponPoints = mAnimation->getMeleeWeaponSweepPoints();
-        if (weaponPoints.empty())
-            mPreviousMeleeWeaponPoints.clear();
-        else if (weaponPoints.size() != mPreviousMeleeWeaponPoints.size())
-            mPreviousMeleeWeaponPoints = std::move(weaponPoints);
+        std::vector<osg::Vec3f> localWeaponPoints;
+        osg::Matrixf weaponTransform;
+        if (!mAnimation->getMeleeWeaponSweepPose(localWeaponPoints, weaponTransform) || localWeaponPoints.empty())
+        {
+            mPreviousMeleeWeaponLocalPoints.clear();
+            mHasPreviousMeleeWeaponPose = false;
+        }
+        else if (!mHasPreviousMeleeWeaponPose || localWeaponPoints.size() != mPreviousMeleeWeaponLocalPoints.size())
+        {
+            mPreviousMeleeWeaponLocalPoints = std::move(localWeaponPoints);
+            mPreviousMeleeWeaponTransform = weaponTransform;
+            mHasPreviousMeleeWeaponPose = true;
+        }
         else
         {
             bool discontinuity = false;
-            for (std::size_t i = 0; i < weaponPoints.size(); ++i)
-                if ((weaponPoints[i] - mPreviousMeleeWeaponPoints[i]).length2() > 90000.f)
+            for (const osg::Vec3f& point : localWeaponPoints)
+                if ((point * weaponTransform - point * mPreviousMeleeWeaponTransform).length2() > 90000.f)
                 {
                     discontinuity = true;
                     break;
                 }
-            mPreviousMeleeWeaponPoints = std::move(weaponPoints);
             if (discontinuity)
-                mPreviousMeleeWeaponPoints.clear();
+            {
+                mPreviousMeleeWeaponLocalPoints.clear();
+                mHasPreviousMeleeWeaponPose = false;
+            }
+            else
+            {
+                mPreviousMeleeWeaponLocalPoints = std::move(localWeaponPoints);
+                mPreviousMeleeWeaponTransform = weaponTransform;
+            }
         }
 
         if (mDeathState != CharState_None && !mRagdoll)
