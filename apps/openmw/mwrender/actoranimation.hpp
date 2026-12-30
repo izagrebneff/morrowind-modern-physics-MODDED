@@ -46,6 +46,7 @@ namespace MWRender
         void removeFromScene() override;
         // Transform of the displayed held mesh, including its attachment offset.
         std::optional<osg::Matrixf> getCarriedItemWorldMatrix(bool left) const;
+        std::vector<osg::Vec3f> getMeleeWeaponSweepPoints() const override;
         virtual const PartHolder* getCarriedItemPart(bool) const { return nullptr; }
 
     protected:
