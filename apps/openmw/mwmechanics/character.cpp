@@ -1337,7 +1337,36 @@ namespace MWMechanics
                     earliestContact = fraction;
                     mAttackVictim = contact.mHitObject;
                     mAttackHitPos = contact.mHitPos;
-                    mAttackSuccess = true;
+
+                    // Geometry determines whether the weapon actually touched
+                    // the actor; retain Morrowind's normal skill-based hit roll.
+                    MWBase::World* world = MWBase::Environment::get().getWorld();
+                    const MWWorld::Class& cls = mPtr.getClass();
+                    if (cls.isNpc())
+                    {
+                        MWWorld::Ptr weapon;
+                        if (cls.hasInventoryStore(mPtr))
+                        {
+                            MWWorld::InventoryStore& inventory = cls.getInventoryStore(mPtr);
+                            const auto slot = inventory.getSlot(MWWorld::InventoryStore::Slot_CarriedRight);
+                            if (slot != inventory.end() && slot->getType() == ESM::Weapon::sRecordId)
+                                weapon = *slot;
+                        }
+                        ESM::RefId weaponSkill = ESM::Skill::HandToHand;
+                        if (!weapon.isEmpty())
+                            weaponSkill = weapon.getClass().getEquipmentSkill(weapon);
+                        const float hitChance = MWMechanics::getHitChance(
+                            mPtr, mAttackVictim, static_cast<int>(cls.getSkill(mPtr, weaponSkill)));
+                        mAttackSuccess = Misc::Rng::roll0to99(world->getPrng()) < hitChance;
+                    }
+                    else if (cls.isCreature())
+                    {
+                        const float hitChance = MWMechanics::getHitChance(
+                            mPtr, mAttackVictim, mPtr.get<ESM::Creature>()->mBase->mData.mCombat);
+                        mAttackSuccess = Misc::Rng::roll0to99(world->getPrng()) < hitChance;
+                    }
+                    else
+                        mAttackSuccess = true;
                 }
             }
         }
