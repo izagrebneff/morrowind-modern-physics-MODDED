@@ -1329,6 +1329,10 @@ namespace MWMechanics
                     const MWPhysics::RayCastingResult contact = rayCasting->castRay(from, to, ignore);
                     if (!contact.mHit || contact.mHitObject.isEmpty() || !contact.mHitObject.getClass().isActor())
                         continue;
+                    // Dead actors are handled by the existing ragdoll strike path
+                    // in knockObjectsWithMeleeAttack; don't route them through damage.
+                    if (contact.mHitObject.getClass().getCreatureStats(contact.mHitObject).isDead())
+                        continue;
 
                     const float fraction = std::clamp(((contact.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
                     if (fraction >= earliestContact)
