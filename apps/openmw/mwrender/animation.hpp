@@ -575,6 +575,10 @@ namespace MWRender
         /// Return the world transform of the head: the "Head" node if there is one, otherwise "Bip01 Head".
         std::optional<osg::Matrixf> getHeadWorldTransform() const;
 
+        /// World-space sample points on the currently equipped melee weapon. Empty when unavailable.
+        /// The returned point order is stable while the same weapon mesh remains equipped.
+        virtual std::vector<osg::Vec3f> getMeleeWeaponSweepPoints() const { return {}; }
+
         MWWorld::MovementDirectionFlags getSupportedMovementDirections(
             std::span<const std::string_view> prefixes) const;
 
