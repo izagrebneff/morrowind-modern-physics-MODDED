@@ -1391,12 +1391,23 @@ namespace MWMechanics
         {
             if (weapclass != ESM::WeaponType::Thrown)
             {
-                mAttackSuccess = mPtr.getClass().evaluateHit(mPtr, mAttackVictim, mAttackHitPos);
                 const std::vector<osg::Vec3f> weaponPoints = mAnimation->getMeleeWeaponSweepPoints();
                 const bool hasWeaponSweepHistory
                     = !weaponPoints.empty() && weaponPoints.size() == mPreviousMeleeWeaponPoints.size();
-                if (!mAttackSuccess && !hasWeaponSweepHistory)
-                    mAttackStrength = 0.f;
+                if (hasWeaponSweepHistory)
+                {
+                    // The sweep will supply the actual victim and contact point
+                    // in performMeleeHit; don't run the legacy reach query first.
+                    mAttackVictim = MWWorld::Ptr();
+                    mAttackHitPos = osg::Vec3f();
+                    mAttackSuccess = false;
+                }
+                else
+                {
+                    mAttackSuccess = mPtr.getClass().evaluateHit(mPtr, mAttackVictim, mAttackHitPos);
+                    if (!mAttackSuccess)
+                        mAttackStrength = 0.f;
+                }
             }
             playSwishSound();
         }
