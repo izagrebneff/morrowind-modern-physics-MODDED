@@ -67,14 +67,59 @@ namespace MWRender
     {
         const PartHolder* part = getCarriedItemPart(false);
         if (part == nullptr || !part->getNode())
+        {
+            mMeleeWeaponSweepNode = nullptr;
+            mMeleeWeaponLocalSweepPoints.clear();
+            return {};
+        }
+
+        osg::Node* weaponNode = part->getNode();
+        if (mMeleeWeaponSweepNode.get() != weaponNode)
+        {
+            mMeleeWeaponSweepNode = weaponNode;
+            mMeleeWeaponLocalSweepPoints.clear();
+
+            // ComputeBoundsVisitor includes transforms below the weapon node.
+            // Cache the local samples so this traversal is not repeated every
+            // frame for every equipped NPC.
+            osg::ComputeBoundsVisitor visitor;
+            weaponNode->accept(visitor);
+            const osg::BoundingBox bounds = visitor.getBoundingBox();
+            if (bounds.valid())
+            {
+                const osg::Vec3f minimum = bounds._min;
+                const osg::Vec3f maximum = bounds._max;
+                const osg::Vec3f extent = maximum - minimum;
+                std::array<unsigned, 3> axes{ 0, 1, 2 };
+                std::sort(axes.begin(), axes.end(), [&](unsigned lhs, unsigned rhs) {
+                    return extent[lhs] > extent[rhs];
+                });
+                if (extent[axes[0]] >= 1.f)
+                {
+                    constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
+                    constexpr std::array<float, 3> across{ 0.2f, 0.5f, 0.8f };
+                    mMeleeWeaponLocalSweepPoints.reserve(along.size() * across.size());
+                    for (float lengthFactor : along)
+                    {
+                        for (float widthFactor : across)
+                        {
+                            osg::Vec3f point = (minimum + maximum) * 0.5f;
+                            point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
+                            point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
+                            mMeleeWeaponLocalSweepPoints.push_back(point);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (mMeleeWeaponLocalSweepPoints.empty())
             return {};
 
-        // ComputeBoundsVisitor includes transforms below the weapon node, so
-        // apply only the transform of its parent when converting the samples
-        // to world space. Applying the weapon node transform twice would shift
-        // meshes with an attachment offset.
+        // The visitor's samples already include the weapon node's own local
+        // transform. Apply its parent transform only, avoiding double offsets.
         std::optional<osg::Matrixf> parentWorld;
-        for (osg::NodePath path : part->getNode()->getParentalNodePaths())
+        for (osg::NodePath path : weaponNode->getParentalNodePaths())
         {
             if (std::find(path.begin(), path.end(), mObjectRoot.get()) == path.end())
                 continue;
@@ -90,36 +135,10 @@ namespace MWRender
         if (!parentWorld)
             return {};
 
-        osg::ComputeBoundsVisitor visitor;
-        part->getNode()->accept(visitor);
-        const osg::BoundingBox bounds = visitor.getBoundingBox();
-        if (!bounds.valid())
-            return {};
-
-        const osg::Vec3f minimum = bounds._min;
-        const osg::Vec3f maximum = bounds._max;
-        const osg::Vec3f extent = maximum - minimum;
-        std::array<unsigned, 3> axes{ 0, 1, 2 };
-        std::sort(axes.begin(), axes.end(), [&](unsigned lhs, unsigned rhs) {
-            return extent[lhs] > extent[rhs];
-        });
-        if (extent[axes[0]] < 1.f)
-            return {};
-
-        constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
-        constexpr std::array<float, 3> across{ 0.2f, 0.5f, 0.8f };
         std::vector<osg::Vec3f> result;
-        result.reserve(along.size() * across.size());
-        for (float lengthFactor : along)
-        {
-            for (float widthFactor : across)
-            {
-                osg::Vec3f point = (minimum + maximum) * 0.5f;
-                point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
-                point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
-                result.push_back(point * *parentWorld);
-            }
-        }
+        result.reserve(mMeleeWeaponLocalSweepPoints.size());
+        for (const osg::Vec3f& point : mMeleeWeaponLocalSweepPoints)
+            result.push_back(point * *parentWorld);
         return result;
     }
 
