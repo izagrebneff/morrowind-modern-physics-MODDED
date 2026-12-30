@@ -1338,8 +1338,11 @@ namespace MWMechanics
                     mAttackVictim = contact.mHitObject;
                     mAttackHitPos = contact.mHitPos;
 
-                    // Geometry determines whether the weapon actually touched
-                    // the actor; retain Morrowind's normal skill-based hit roll.
+                }
+
+                if (!mAttackVictim.isEmpty())
+                {
+                    // Roll once, after choosing the earliest physical contact.
                     MWBase::World* world = MWBase::Environment::get().getWorld();
                     const MWWorld::Class& cls = mPtr.getClass();
                     if (cls.isNpc())
