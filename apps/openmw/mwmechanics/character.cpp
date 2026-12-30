@@ -51,6 +51,7 @@
 #include "../mwworld/spellcaststate.hpp"
 
 #include "actorutil.hpp"
+#include "combat.hpp"
 #include "aicombataction.hpp"
 #include "creaturestats.hpp"
 #include "movement.hpp"
