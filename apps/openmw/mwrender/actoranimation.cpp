@@ -63,14 +63,16 @@ namespace MWRender
         return std::nullopt;
     }
 
-    std::vector<osg::Vec3f> ActorAnimation::getMeleeWeaponSweepPoints() const
+    bool ActorAnimation::getMeleeWeaponSweepPose(
+        std::vector<osg::Vec3f>& localPoints, osg::Matrixf& worldTransform) const
     {
+        localPoints.clear();
         const PartHolder* part = getCarriedItemPart(false);
         if (part == nullptr || !part->getNode())
         {
             mMeleeWeaponSweepNode = nullptr;
             mMeleeWeaponLocalSweepPoints.clear();
-            return {};
+            return false;
         }
 
         osg::Node* weaponNode = part->getNode();
@@ -78,10 +80,6 @@ namespace MWRender
         {
             mMeleeWeaponSweepNode = weaponNode;
             mMeleeWeaponLocalSweepPoints.clear();
-
-            // ComputeBoundsVisitor includes transforms below the weapon node.
-            // Cache the local samples so this traversal is not repeated every
-            // frame for every equipped NPC.
             osg::ComputeBoundsVisitor visitor;
             weaponNode->accept(visitor);
             const osg::BoundingBox bounds = visitor.getBoundingBox();
@@ -100,7 +98,6 @@ namespace MWRender
                     constexpr std::array<float, 3> across{ 0.2f, 0.5f, 0.8f };
                     mMeleeWeaponLocalSweepPoints.reserve(along.size() * across.size());
                     for (float lengthFactor : along)
-                    {
                         for (float widthFactor : across)
                         {
                             osg::Vec3f point = (minimum + maximum) * 0.5f;
@@ -108,16 +105,12 @@ namespace MWRender
                             point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
                             mMeleeWeaponLocalSweepPoints.push_back(point);
                         }
-                    }
                 }
             }
         }
-
         if (mMeleeWeaponLocalSweepPoints.empty())
-            return {};
+            return false;
 
-        // The visitor's samples already include the weapon node's own local
-        // transform. Apply its parent transform only, avoiding double offsets.
         std::optional<osg::Matrixf> parentWorld;
         for (osg::NodePath path : weaponNode->getParentalNodePaths())
         {
@@ -133,12 +126,23 @@ namespace MWRender
             break;
         }
         if (!parentWorld)
-            return {};
+            return false;
 
+        localPoints = mMeleeWeaponLocalSweepPoints;
+        worldTransform = *parentWorld;
+        return true;
+    }
+
+    std::vector<osg::Vec3f> ActorAnimation::getMeleeWeaponSweepPoints() const
+    {
+        std::vector<osg::Vec3f> localPoints;
+        osg::Matrixf worldTransform;
+        if (!getMeleeWeaponSweepPose(localPoints, worldTransform))
+            return {};
         std::vector<osg::Vec3f> result;
-        result.reserve(mMeleeWeaponLocalSweepPoints.size());
-        for (const osg::Vec3f& point : mMeleeWeaponLocalSweepPoints)
-            result.push_back(point * *parentWorld);
+        result.reserve(localPoints.size());
+        for (const osg::Vec3f& point : localPoints)
+            result.push_back(point * worldTransform);
         return result;
     }
 
