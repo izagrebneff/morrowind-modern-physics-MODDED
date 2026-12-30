@@ -2607,6 +2607,29 @@ namespace MWMechanics
 
         osg::Vec3f movementFromAnimation
             = mAnimation->runAnimation(mSkipAnim && !isScriptedAnimPlaying() ? 0.f : duration);
+
+        // Keep the previous weapon pose for the next animation frame. Reset
+        // across equipment changes or teleports so they cannot create a false
+        // high-speed sweep through nearby actors.
+        std::vector<osg::Vec3f> weaponPoints = mAnimation->getMeleeWeaponSweepPoints();
+        if (weaponPoints.empty())
+            mPreviousMeleeWeaponPoints.clear();
+        else if (weaponPoints.size() != mPreviousMeleeWeaponPoints.size())
+            mPreviousMeleeWeaponPoints = std::move(weaponPoints);
+        else
+        {
+            bool discontinuity = false;
+            for (std::size_t i = 0; i < weaponPoints.size(); ++i)
+                if ((weaponPoints[i] - mPreviousMeleeWeaponPoints[i]).length2() > 90000.f)
+                {
+                    discontinuity = true;
+                    break;
+                }
+            mPreviousMeleeWeaponPoints = std::move(weaponPoints);
+            if (discontinuity)
+                mPreviousMeleeWeaponPoints.clear();
+        }
+
         if (mDeathState != CharState_None && !mRagdoll)
             mAnimation->sampleDeathRagdollMotion(duration);
 
