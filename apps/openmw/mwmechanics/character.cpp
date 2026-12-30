@@ -19,6 +19,7 @@
 
 #include "character.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <unordered_set>
