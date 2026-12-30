@@ -1337,7 +1337,7 @@ namespace MWMechanics
                             std::abs(currentScale.y()), std::abs(currentScale.z()) }));
 
                 constexpr float maximumStepTravel = 12.f;
-                constexpr float maximumStepAngle = osg::DegreesToRadians(10.f);
+                const float maximumStepAngle = osg::DegreesToRadians(10.f);
                 const float estimatedTravel = (currentTranslation - previousTranslation).length()
                     + maximumRadius * rotationAngle;
                 const int substeps = std::clamp(
