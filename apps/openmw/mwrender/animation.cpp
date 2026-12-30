@@ -459,7 +459,7 @@ namespace MWRender
     // entry if the resource manager evicts/reloads its original keyframe holder.
     struct CompatibleAnimationControllers
     {
-        osg::observer_ptr<const SceneUtil::KeyframeHolder> mSource;
+        std::weak_ptr<const SceneUtil::KeyframeHolder> mSource;
         using Iterator = SceneUtil::KeyframeHolder::KeyframeControllerMap::const_iterator;
         std::vector<std::pair<std::string, Iterator>> mControllers;
     };
@@ -511,7 +511,7 @@ namespace MWRender
 
         std::shared_ptr<const CompatibleAnimationControllers> getCompatibleAnimationControllers(
             AnimationCompatibilityCache& cache, const Animation::NodeMap& nodes,
-            const osg::ref_ptr<const SceneUtil::KeyframeHolder>& holder, VFS::Path::NormalizedView filename,
+            const std::shared_ptr<const SceneUtil::KeyframeHolder>& holder, VFS::Path::NormalizedView filename,
             const std::string& baseModel)
         {
             auto& state = animationCompatibilityState();
@@ -519,14 +519,14 @@ namespace MWRender
             const std::string path(filename.value());
             if (const auto found = cache.mSources.find(path); found != cache.mSources.end())
             {
-                osg::ref_ptr<const SceneUtil::KeyframeHolder> oldSource;
-                if (found->second->mSource.lock(oldSource) && oldSource.get() == holder.get())
+                const auto oldSource = found->second->mSource.lock();
+                if (oldSource && oldSource.get() == holder.get())
                     return found->second;
                 cache.mSources.erase(found);
             }
 
             auto result = std::make_shared<CompatibleAnimationControllers>();
-            result->mSource = holder.get();
+            result->mSource = holder;
             const auto& controllers = holder->mKeyframeControllers;
             result->mControllers.reserve(controllers.size());
             for (auto it = controllers.cbegin(); it != controllers.cend(); ++it)
@@ -3271,10 +3271,10 @@ namespace MWRender
         }
         if (!frost)
         {
-            osg::ref_ptr<SceneUtil::Light> light(new SceneUtil::Light);
-            light->setDiffuse(color);
-            light->setAmbient(osg::Vec4f(0, 0, 0, 1));
-            light->setSpecular(color);
+            SceneUtil::Light light;
+            light.setDiffuse(color);
+            light.setAmbient(osg::Vec4f(0, 0, 0, 1));
+            light.setSpecular(color);
             const float radius = fire ? 180.f : 110.f;
             SceneUtil::configureLight(light, radius, mPtr.isInCell() && mPtr.getCell()->getCell()->isExterior());
             mDeathSpellLight = new SceneUtil::LightSource;
