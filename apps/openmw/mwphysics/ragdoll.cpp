@@ -750,7 +750,7 @@ namespace MWPhysics
 
     void Ragdoll::setGravityScale(float scale)
     {
-        const btVector3 gravity(0, 0, -Constants::GravityConst * Constants::UnitsPerMeter * scale);
+        const btVector3 gravity(0, 0, -Constants::GravityUnits * scale);
         for (const auto& part : mParts)
             mTaskScheduler->setBodyGravity(part->mBody, gravity);
     }
