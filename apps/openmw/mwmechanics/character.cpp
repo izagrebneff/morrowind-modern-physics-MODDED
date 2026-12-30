@@ -1366,14 +1366,14 @@ namespace MWMechanics
                             mPtr, mAttackVictim, static_cast<int>(cls.getSkill(mPtr, weaponSkill)));
                         mAttackSuccess = Misc::Rng::roll0to99(world->getPrng()) < hitChance;
                     }
-                    else if (cls.isCreature())
+                    else
                     {
+                        // CharacterController also handles creature actors; MWWorld::Class
+                        // has no isCreature() predicate, so non-NPC actors are creatures here.
                         const float hitChance = MWMechanics::getHitChance(
                             mPtr, mAttackVictim, mPtr.get<ESM::Creature>()->mBase->mData.mCombat);
                         mAttackSuccess = Misc::Rng::roll0to99(world->getPrng()) < hitChance;
                     }
-                    else
-                        mAttackSuccess = true;
                 }
             }
         }
