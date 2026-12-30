@@ -5,6 +5,8 @@
 #include <optional>
 #include <vector>
 
+#include <osg/Matrixf>
+
 #include <components/esm3/loadweap.hpp>
 
 #include "../mwworld/ptr.hpp"
@@ -184,7 +186,9 @@ namespace MWMechanics
         osg::Vec3f mAttackHitPos;
         bool mAttackSuccess{ false };
         std::optional<float> mAttackHandStartRight; // attacking hand x relative to actor when wind-up began
-        std::vector<osg::Vec3f> mPreviousMeleeWeaponPoints;
+        std::vector<osg::Vec3f> mPreviousMeleeWeaponLocalPoints;
+        osg::Matrixf mPreviousMeleeWeaponTransform;
+        bool mHasPreviousMeleeWeaponPose{ false };
 
         bool mSkipAnim{ false };
 
