@@ -1383,6 +1383,8 @@ namespace MWMechanics
                         mAttackHitPos = contact.mHitPos;
                     }
                     previousStepTransform = currentStepTransform;
+                    if (earliestContact <= poseFraction)
+                        break;
                 }
 
                 if (!mAttackVictim.isEmpty())
@@ -1511,6 +1513,8 @@ namespace MWMechanics
             if (mWeapon != newWeapon)
             {
                 mWeapon = newWeapon;
+                mPreviousMeleeWeaponLocalPoints.clear();
+                mHasPreviousMeleeWeaponPose = false;
                 weaponChanged = true;
             }
 
