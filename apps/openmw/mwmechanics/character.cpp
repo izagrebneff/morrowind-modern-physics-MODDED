@@ -1320,12 +1320,11 @@ namespace MWMechanics
             if (rayCasting != nullptr)
             {
                 const std::vector<MWWorld::ConstPtr> ignore{ mPtr };
-                const osg::Vec3f previousTranslation = mPreviousMeleeWeaponTransform.getTrans();
-                const osg::Vec3f currentTranslation = currentTransform.getTrans();
-                const osg::Quat previousRotation = mPreviousMeleeWeaponTransform.getRotate();
-                const osg::Quat currentRotation = currentTransform.getRotate();
-                const osg::Vec3f previousScale = mPreviousMeleeWeaponTransform.getScale();
-                const osg::Vec3f currentScale = currentTransform.getScale();
+                osg::Vec3f previousTranslation, currentTranslation, previousScale, currentScale;
+                osg::Quat previousRotation, currentRotation, previousScaleOrientation, currentScaleOrientation;
+                mPreviousMeleeWeaponTransform.decompose(
+                    previousTranslation, previousRotation, previousScale, previousScaleOrientation);
+                currentTransform.decompose(currentTranslation, currentRotation, currentScale, currentScaleOrientation);
                 const float rotationDot = std::abs(previousRotation.x() * currentRotation.x()
                     + previousRotation.y() * currentRotation.y() + previousRotation.z() * currentRotation.z()
                     + previousRotation.w() * currentRotation.w());
