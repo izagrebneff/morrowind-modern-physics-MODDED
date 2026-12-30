@@ -1360,7 +1360,10 @@ namespace MWMechanics
             if (weapclass != ESM::WeaponType::Thrown)
             {
                 mAttackSuccess = mPtr.getClass().evaluateHit(mPtr, mAttackVictim, mAttackHitPos);
-                if (!mAttackSuccess)
+                const std::vector<osg::Vec3f> weaponPoints = mAnimation->getMeleeWeaponSweepPoints();
+                const bool hasWeaponSweepHistory
+                    = !weaponPoints.empty() && weaponPoints.size() == mPreviousMeleeWeaponPoints.size();
+                if (!mAttackSuccess && !hasWeaponSweepHistory)
                     mAttackStrength = 0.f;
             }
             playSwishSound();
