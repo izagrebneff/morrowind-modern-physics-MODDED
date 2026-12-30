@@ -1299,6 +1299,46 @@ namespace MWMechanics
         if (side == 0.f && attackType == ESM::Weapon::AT_Slash)
             side = -1.f;
         stats.setMeleeSwingSide(side);
+        // If we have two consecutive weapon poses, use their swept mesh samples
+        // as the authoritative contact test. Keep the legacy evaluateHit path
+        // when a weapon node or pose history is unavailable (e.g. hand-to-hand
+        // and unsupported creature rigs).
+        const std::vector<osg::Vec3f> currentWeaponPoints = mAnimation->getMeleeWeaponSweepPoints();
+        if (!currentWeaponPoints.empty() && currentWeaponPoints.size() == mPreviousMeleeWeaponPoints.size())
+        {
+            mAttackSuccess = false;
+            mAttackVictim = MWWorld::Ptr();
+            const MWPhysics::RayCastingInterface* rayCasting
+                = MWBase::Environment::get().getWorld()->getRayCasting();
+            if (rayCasting != nullptr)
+            {
+                const std::vector<MWWorld::ConstPtr> ignore{ mPtr };
+                float earliestContact = std::numeric_limits<float>::max();
+                for (std::size_t i = 0; i < currentWeaponPoints.size(); ++i)
+                {
+                    const osg::Vec3f& from = mPreviousMeleeWeaponPoints[i];
+                    const osg::Vec3f& to = currentWeaponPoints[i];
+                    const osg::Vec3f delta = to - from;
+                    const float lengthSquared = delta.length2();
+                    if (lengthSquared < 0.01f)
+                        continue;
+
+                    const MWPhysics::RayCastingResult contact = rayCasting->castRay(from, to, ignore);
+                    if (!contact.mHit || contact.mHitObject.isEmpty() || !contact.mHitObject.getClass().isActor())
+                        continue;
+
+                    const float fraction = std::clamp(((contact.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
+                    if (fraction >= earliestContact)
+                        continue;
+
+                    earliestContact = fraction;
+                    mAttackVictim = contact.mHitObject;
+                    mAttackHitPos = contact.mHitPos;
+                    mAttackSuccess = true;
+                }
+            }
+        }
+
         mPtr.getClass().hit(mPtr, mAttackStrength, mAttackWindUp, attackType,
             mAttackVictim, mAttackHitPos, mAttackSuccess);
         stats.setMeleeSwingSide(0.f);
