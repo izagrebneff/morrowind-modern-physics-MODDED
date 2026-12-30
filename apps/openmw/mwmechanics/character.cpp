@@ -1018,6 +1018,7 @@ namespace MWMechanics
             persistAnimationState();
             mAnimation->setTextKeyListener(nullptr);
             mAnimation = nullptr;
+            mPreviousMeleeWeaponPoints.clear();
         }
     }
 
