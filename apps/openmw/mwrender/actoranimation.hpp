@@ -75,6 +75,10 @@ namespace MWRender
 
         typedef std::map<MWWorld::ConstPtr, osg::ref_ptr<SceneUtil::LightSource>> ItemLightMap;
         ItemLightMap mItemLights;
+
+        // Weapon-local sweep samples are rebuilt only when the equipped weapon node changes.
+        mutable osg::observer_ptr<osg::Node> mMeleeWeaponSweepNode;
+        mutable std::vector<osg::Vec3f> mMeleeWeaponLocalSweepPoints;
     };
 
 }
