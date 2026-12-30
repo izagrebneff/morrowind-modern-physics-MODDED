@@ -2,6 +2,7 @@
 #include <utility>
 #include <algorithm>
 #include <osg/Transform>
+#include <osg/ComputeBoundsVisitor>
 
 #include <osg/Group>
 #include <osg/Node>
@@ -60,6 +61,49 @@ namespace MWRender
             return osg::computeLocalToWorld(path);
         }
         return std::nullopt;
+    }
+
+    std::vector<osg::Vec3f> ActorAnimation::getMeleeWeaponSweepPoints() const
+    {
+        const PartHolder* part = getCarriedItemPart(false);
+        const auto world = getCarriedItemWorldMatrix(false);
+        if (part == nullptr || !part->getNode() || !world)
+            return {};
+
+        // Compute bounds in weapon-local space. Sampling the long axis and the
+        // blade width gives the mechanics layer a compact, stable set of rays
+        // without copying every animated mesh vertex each frame.
+        osg::ComputeBoundsVisitor visitor;
+        part->getNode()->accept(visitor);
+        const osg::BoundingBox bounds = visitor.getBoundingBox();
+        if (!bounds.valid())
+            return {};
+
+        const osg::Vec3f minimum = bounds._min;
+        const osg::Vec3f maximum = bounds._max;
+        const osg::Vec3f extent = maximum - minimum;
+        std::array<unsigned, 3> axes{ 0, 1, 2 };
+        std::sort(axes.begin(), axes.end(), [&](unsigned lhs, unsigned rhs) {
+            return extent[lhs] > extent[rhs];
+        });
+        if (extent[axes[0]] < 1.f)
+            return {};
+
+        constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
+        constexpr std::array<float, 3> across{ 0.2f, 0.5f, 0.8f };
+        std::vector<osg::Vec3f> result;
+        result.reserve(along.size() * across.size());
+        for (float lengthFactor : along)
+        {
+            for (float widthFactor : across)
+            {
+                osg::Vec3f point = (minimum + maximum) * 0.5f;
+                point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
+                point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
+                result.push_back(point * *world);
+            }
+        }
+        return result;
     }
 
     ActorAnimation::ActorAnimation(
