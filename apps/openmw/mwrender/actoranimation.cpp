@@ -66,13 +66,30 @@ namespace MWRender
     std::vector<osg::Vec3f> ActorAnimation::getMeleeWeaponSweepPoints() const
     {
         const PartHolder* part = getCarriedItemPart(false);
-        const auto world = getCarriedItemWorldMatrix(false);
-        if (part == nullptr || !part->getNode() || !world)
+        if (part == nullptr || !part->getNode())
             return {};
 
-        // Compute bounds in weapon-local space. Sampling the long axis and the
-        // blade width gives the mechanics layer a compact, stable set of rays
-        // without copying every animated mesh vertex each frame.
+        // ComputeBoundsVisitor includes transforms below the weapon node, so
+        // apply only the transform of its parent when converting the samples
+        // to world space. Applying the weapon node transform twice would shift
+        // meshes with an attachment offset.
+        std::optional<osg::Matrixf> parentWorld;
+        for (osg::NodePath path : part->getNode()->getParentalNodePaths())
+        {
+            if (std::find(path.begin(), path.end(), mObjectRoot.get()) == path.end())
+                continue;
+            if (path.size() >= 2 && path[path.size() - 2] == mObjectRoot.get())
+                parentWorld = getBoneWorldMatrix("Weapon Bone");
+            else
+            {
+                path.pop_back();
+                parentWorld = osg::computeLocalToWorld(path);
+            }
+            break;
+        }
+        if (!parentWorld)
+            return {};
+
         osg::ComputeBoundsVisitor visitor;
         part->getNode()->accept(visitor);
         const osg::BoundingBox bounds = visitor.getBoundingBox();
@@ -100,7 +117,7 @@ namespace MWRender
                 osg::Vec3f point = (minimum + maximum) * 0.5f;
                 point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
                 point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
-                result.push_back(point * *world);
+                result.push_back(point * *parentWorld);
             }
         }
         return result;
