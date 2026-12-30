@@ -277,7 +277,7 @@ namespace MWPhysics
 
         mCollisionWorld = std::make_unique<DynamicsWorld>(
             mDispatcher.get(), mBroadphase.get(), mConstraintSolver.get(), mCollisionConfiguration.get());
-        mCollisionWorld->setGravity(btVector3(0, 0, -Constants::GravityConst * Constants::UnitsPerMeter));
+        mCollisionWorld->setGravity(btVector3(0, 0, -Constants::GravityUnits));
         // Ragdolls are long chains of joints; more solver passes keep them from stretching.
         mCollisionWorld->getSolverInfo().m_numIterations = 20;
 
