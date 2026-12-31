@@ -342,6 +342,9 @@ namespace MWBase
         virtual void knockObjectsWithMeleeAttack(
             const MWWorld::Ptr& attacker, const MWWorld::Ptr& weapon, int attackType, float attackStrength)
             = 0;
+        /// Apply one physical hit to the nearest corpse touched by the actual sampled weapon sweep.
+        virtual bool strikeRagdollsAlongMeleeSweep(
+            const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse) = 0;
         virtual bool isPlayerAttackSuppressed() const = 0;
 
         virtual void rotateObject(
