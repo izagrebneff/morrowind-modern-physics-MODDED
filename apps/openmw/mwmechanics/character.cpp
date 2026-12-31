@@ -1443,9 +1443,8 @@ namespace MWMechanics
         if (!ragdollSweepSegments.empty())
         {
             MWBase::World* world = MWBase::Environment::get().getWorld();
-            const osg::Vec3f forward = mPtr == MWMechanics::getPlayer()
-                ? world->getPlayerPtr().getRefData().getBaseNode()->getAttitude() * osg::Vec3f(0, 1, 0)
-                : osg::Quat(mPtr.getRefData().getPosition().rot[2], osg::Vec3f(0, 0, -1)) * osg::Vec3f(0, 1, 0);
+            const osg::Vec3f forward
+                = mPtr.getRefData().getBaseNode()->getAttitude() * osg::Vec3f(0, 1, 0);
             osg::Vec3f impulseDirection = forward;
             float attackTypeMult = 1.f;
             if (attackType == ESM::Weapon::AT_Slash)
