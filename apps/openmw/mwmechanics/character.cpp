@@ -1377,7 +1377,8 @@ namespace MWMechanics
                             = std::clamp(((contact.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
                         const MWPhysics::RayCastingResult obstruction = rayCasting->castRay(from, to, ignore, {},
                             MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
-                                | MWPhysics::CollisionType_HeightMap);
+                                | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Dynamic
+                                | MWPhysics::CollisionType_DynamicDetail);
                         if (obstruction.mHit)
                         {
                             const float obstructionFraction
