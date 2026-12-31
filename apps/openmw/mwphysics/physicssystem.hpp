@@ -228,6 +228,9 @@ namespace MWPhysics
         /// Push the closest accessible corpse in a melee swing corridor; never strike live actors.
         bool strikeRagdollAlongSwing(const osg::Vec3f& from, const osg::Vec3f& to,
             float radius, const osg::Vec3f& knockVelocity);
+        /// Select and strike at most one corpse across all weapon-sweep segments.
+        bool strikeRagdollsAlongMeleeSweep(
+            const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse);
 
         /// A simulated object was just created in the world (dropped, spawned): settle it onto the surface and
         /// let it fall. Objects loaded with a cell stay asleep where they were.
