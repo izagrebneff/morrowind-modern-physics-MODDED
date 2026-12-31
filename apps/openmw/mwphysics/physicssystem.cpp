@@ -886,6 +886,50 @@ namespace MWPhysics
         return true;
     }
 
+    bool PhysicsSystem::strikeRagdollsAlongMeleeSweep(
+        const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse)
+    {
+        if (segments.empty() || !std::isfinite(impulse.x()) || !std::isfinite(impulse.y())
+            || !std::isfinite(impulse.z()))
+            return false;
+
+        Ragdoll* nearest = nullptr;
+        osg::Vec3f nearestPoint;
+        float nearestDistanceSquared = std::numeric_limits<float>::max();
+        for (const auto& [_, ragdoll] : mRagdolls)
+        {
+            if (ragdoll->getMass() <= 0.f)
+                continue;
+            for (const auto& [from, to] : segments)
+            {
+                const osg::Vec3f delta = to - from;
+                const float lengthSquared = delta.length2();
+                if (!(lengthSquared > 1e-4f) || !std::isfinite(lengthSquared))
+                    continue;
+                const auto target = ragdoll->getMeleeImpactPoint(from, to, 38.f);
+                if (!target)
+                    continue;
+                constexpr int meleeOccluders = CollisionType_World | CollisionType_Door | CollisionType_HeightMap
+                    | CollisionType_Dynamic | CollisionType_DynamicDetail;
+                if (castRay(from, target->first, {}, {}, meleeOccluders, CollisionType_Actor).mHit)
+                    continue;
+                const float distanceSquared = (target->first - from).length2();
+                if (distanceSquared < nearestDistanceSquared)
+                {
+                    nearestDistanceSquared = distanceSquared;
+                    nearest = ragdoll.get();
+                    nearestPoint = target->first;
+                }
+            }
+        }
+        if (!nearest)
+            return false;
+
+        constexpr float ragdollMeleeScale = 0.12f;
+        nearest->strike(nearestPoint, impulse * (nearest->getMass() * ragdollMeleeScale));
+        return true;
+    }
+
     void PhysicsSystem::wakeNewObject(const MWWorld::Ptr& ptr)
     {
         const auto found = mObjects.find(ptr.mRef);
