@@ -1304,6 +1304,7 @@ namespace MWMechanics
         if (side == 0.f && attackType == ESM::Weapon::AT_Slash)
             side = -1.f;
         stats.setMeleeSwingSide(side);
+        std::vector<std::pair<osg::Vec3f, osg::Vec3f>> ragdollSweepSegments;
         // If we have two consecutive weapon poses, use their swept mesh samples
         // as the authoritative contact test. Keep the legacy evaluateHit path
         // when a weapon node or pose history is unavailable (e.g. hand-to-hand
@@ -1364,6 +1365,8 @@ namespace MWMechanics
                         const osg::Vec3f to = localPoint * currentStepTransform;
                         const osg::Vec3f delta = to - from;
                         const float lengthSquared = delta.length2();
+                        if (lengthSquared >= 0.01f)
+                            ragdollSweepSegments.emplace_back(from, to);
                         if (lengthSquared < 0.01f)
                             continue;
                         // Query actors separately from static geometry. A single closest-hit ray
@@ -1437,6 +1440,26 @@ namespace MWMechanics
 
         mPtr.getClass().hit(mPtr, mAttackStrength, mAttackWindUp, attackType,
             mAttackVictim, mAttackHitPos, mAttackSuccess);
+        if (!ragdollSweepSegments.empty())
+        {
+            MWBase::World* world = MWBase::Environment::get().getWorld();
+            const osg::Vec3f forward = mPtr == MWMechanics::getPlayer()
+                ? world->getPlayerPtr().getRefData().getBaseNode()->getAttitude() * osg::Vec3f(0, 1, 0)
+                : osg::Quat(mPtr.getRefData().getPosition().rot[2], osg::Vec3f(0, 0, -1)) * osg::Vec3f(0, 1, 0);
+            osg::Vec3f impulseDirection = forward;
+            float attackTypeMult = 1.f;
+            if (attackType == ESM::Weapon::AT_Slash)
+            {
+                const osg::Vec3f right(forward.y(), -forward.x(), 0.f);
+                impulseDirection = forward * 0.4f - right * 0.9f;
+                attackTypeMult = 0.7f;
+            }
+            else if (attackType == ESM::Weapon::AT_Chop)
+                impulseDirection = forward * 0.9f - osg::Vec3f(0, 0, 0.3f);
+            if (impulseDirection.normalize() > 1e-4f)
+                world->strikeRagdollsAlongMeleeSweep(
+                    ragdollSweepSegments, impulseDirection * ((200.f + 500.f * mAttackStrength) * attackTypeMult));
+        }
         stats.setMeleeSwingSide(0.f);
     }
 
