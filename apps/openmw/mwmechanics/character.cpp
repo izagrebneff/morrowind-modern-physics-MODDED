@@ -1366,14 +1366,27 @@ namespace MWMechanics
                         const float lengthSquared = delta.length2();
                         if (lengthSquared < 0.01f)
                             continue;
-                        const MWPhysics::RayCastingResult contact = rayCasting->castRay(from, to, ignore);
+                        // Query actors separately from static geometry. A single closest-hit ray
+                        // can otherwise return a wall or door first and hide the actor behind it.
+                        const MWPhysics::RayCastingResult contact = rayCasting->castRay(
+                            from, to, ignore, {}, MWPhysics::CollisionType_Actor);
                         if (!contact.mHit || contact.mHitObject.isEmpty() || !contact.mHitObject.getClass().isActor())
-                            continue;
-                        if (contact.mHitObject.getClass().getCreatureStats(contact.mHitObject).isDead())
                             continue;
 
                         const float segmentFraction
                             = std::clamp(((contact.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
+                        const MWPhysics::RayCastingResult obstruction = rayCasting->castRay(from, to, ignore, {},
+                            MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
+                                | MWPhysics::CollisionType_HeightMap);
+                        if (obstruction.mHit)
+                        {
+                            const float obstructionFraction
+                                = std::clamp(((obstruction.mHitPos - from) * delta) / lengthSquared, 0.f, 1.f);
+                            if (obstructionFraction <= segmentFraction)
+                                continue;
+                        }
+                        if (contact.mHitObject.getClass().getCreatureStats(contact.mHitObject).isDead())
+                            continue;
                         const float swingFraction
                             = (static_cast<float>(step - 1) + segmentFraction) / static_cast<float>(substeps);
                         if (swingFraction >= earliestContact)
