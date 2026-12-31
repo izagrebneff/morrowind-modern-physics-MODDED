@@ -23,6 +23,7 @@
 #include <array>
 #include <cmath>
 #include <unordered_set>
+#include <utility>
 
 #include <components/esm/records.hpp>
 #include <components/misc/mathutil.hpp>
