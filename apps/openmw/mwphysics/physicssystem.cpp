@@ -895,13 +895,15 @@ namespace MWPhysics
 
         Ragdoll* nearest = nullptr;
         osg::Vec3f nearestPoint;
-        float nearestDistanceSquared = std::numeric_limits<float>::max();
+        size_t nearestSegment = std::numeric_limits<size_t>::max();
+        float nearestAlong = std::numeric_limits<float>::max();
         for (const auto& [_, ragdoll] : mRagdolls)
         {
             if (ragdoll->getMass() <= 0.f)
                 continue;
-            for (const auto& [from, to] : segments)
+            for (size_t i = 0; i < segments.size(); ++i)
             {
+                const auto& [from, to] = segments[i];
                 const osg::Vec3f delta = to - from;
                 const float lengthSquared = delta.length2();
                 if (!(lengthSquared > 1e-4f) || !std::isfinite(lengthSquared))
@@ -913,10 +915,10 @@ namespace MWPhysics
                     | CollisionType_Dynamic | CollisionType_DynamicDetail;
                 if (castRay(from, target->first, {}, {}, meleeOccluders, CollisionType_Actor).mHit)
                     continue;
-                const float distanceSquared = (target->first - from).length2();
-                if (distanceSquared < nearestDistanceSquared)
+                if (i < nearestSegment || (i == nearestSegment && target->second < nearestAlong))
                 {
-                    nearestDistanceSquared = distanceSquared;
+                    nearestSegment = i;
+                    nearestAlong = target->second;
                     nearest = ragdoll.get();
                     nearestPoint = target->first;
                 }
