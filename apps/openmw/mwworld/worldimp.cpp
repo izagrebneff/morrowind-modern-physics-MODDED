@@ -1642,7 +1642,7 @@ namespace MWWorld
 
                 // The weapon sweep may pass through a wall visually. Keep the
                 // same world/door/terrain occlusion rule as ordinary melee hits.
-                const obstruction = mPhysics->castRay(from, contact, { attacker }, {},
+                const auto obstruction = mPhysics->castRay(from, contact, { attacker }, {},
                     MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
                         | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_DynamicDetail,
                     MWPhysics::CollisionType_Dynamic);
