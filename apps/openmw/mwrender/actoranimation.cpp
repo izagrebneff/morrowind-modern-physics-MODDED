@@ -95,16 +95,23 @@ namespace MWRender
                 if (extent[axes[0]] >= 1.f)
                 {
                     constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
-                    constexpr std::array<float, 3> across{ 0.2f, 0.5f, 0.8f };
-                    mMeleeWeaponLocalSweepPoints.reserve(along.size() * across.size());
+                    constexpr std::array<float, 3> acrossWidth{ 0.15f, 0.5f, 0.85f };
+                    constexpr std::array<float, 3> acrossThickness{ 0.15f, 0.5f, 0.85f };
+                    // Sample the weapon's full three-dimensional bounds. The old
+                    // center-plane grid could miss glancing contacts on broad blades
+                    // and thick weapon meshes when their sweep crossed an actor.
+                    mMeleeWeaponLocalSweepPoints.reserve(
+                        along.size() * acrossWidth.size() * acrossThickness.size());
                     for (float lengthFactor : along)
-                        for (float widthFactor : across)
-                        {
-                            osg::Vec3f point = (minimum + maximum) * 0.5f;
-                            point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
-                            point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
-                            mMeleeWeaponLocalSweepPoints.push_back(point);
-                        }
+                        for (float widthFactor : acrossWidth)
+                            for (float thicknessFactor : acrossThickness)
+                            {
+                                osg::Vec3f point = minimum;
+                                point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
+                                point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
+                                point[axes[2]] = minimum[axes[2]] + extent[axes[2]] * thicknessFactor;
+                                mMeleeWeaponLocalSweepPoints.push_back(point);
+                            }
                 }
             }
         }
