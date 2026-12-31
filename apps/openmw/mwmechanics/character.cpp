@@ -1457,8 +1457,12 @@ namespace MWMechanics
             else if (attackType == ESM::Weapon::AT_Chop)
                 impulseDirection = forward * 0.9f - osg::Vec3f(0, 0, 0.3f);
             if (impulseDirection.normalize() > 1e-4f)
-                world->strikeRagdollsAlongMeleeSweep(
-                    ragdollSweepSegments, impulseDirection * ((200.f + 500.f * mAttackStrength) * attackTypeMult));
+            {
+                const osg::Vec3f swingVelocityChange
+                    = impulseDirection * ((200.f + 500.f * mAttackStrength) * attackTypeMult);
+                world->strikeRagdollsAlongMeleeSweep(ragdollSweepSegments, swingVelocityChange);
+                world->strikeDynamicObjectsAlongMeleeSweep(ragdollSweepSegments, swingVelocityChange, mPtr);
+            }
         }
         stats.setMeleeSwingSide(0.f);
     }

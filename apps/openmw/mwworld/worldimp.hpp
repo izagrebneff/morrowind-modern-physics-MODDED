@@ -410,6 +410,9 @@ namespace MWWorld
             float attackStrength) override;
         bool strikeRagdollsAlongMeleeSweep(
             const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse) override;
+        bool strikeDynamicObjectsAlongMeleeSweep(
+            const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& velocityChange,
+            const MWWorld::Ptr& attacker) override;
         /// A melee swing that hit no one and nothing loose: the sound of it meeting the world, if it does (from
         /// eye, along direction, within reach).
         void meleeHitWorld(const MWWorld::Ptr& attacker, const MWWorld::Ptr& weapon, osg::Vec3f direction,
