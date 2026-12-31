@@ -1596,6 +1596,70 @@ namespace MWWorld
         return !segments.empty() && mPhysics->strikeRagdollsAlongMeleeSweep(segments, impulse);
     }
 
+    bool World::strikeDynamicObjectsAlongMeleeSweep(
+        const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& velocityChange,
+        const MWWorld::Ptr& attacker)
+    {
+        if (segments.empty() || attacker.isEmpty() || velocityChange.length2() < 1.f)
+            return false;
+
+        std::vector<const MWWorld::LiveCellRefBase*> struck;
+        constexpr float contactPadding = 22.f;
+        constexpr size_t maxObjects = 6;
+        const osg::Vec3f source = attacker.getRefData().getPosition().asVec3();
+
+        for (const auto& [from, to] : segments)
+        {
+            const osg::Vec3f delta = to - from;
+            const float lengthSquared = delta.length2();
+            if (lengthSquared < 1e-3f)
+                continue;
+
+            const osg::Vec3f midpoint = (from + to) * 0.5f;
+            const float searchRadius = std::sqrt(lengthSquared) * 0.5f + 96.f;
+            const auto candidates = mPhysics->getDynamicObjectsInRange(midpoint, searchRadius);
+            for (const auto& candidate : candidates)
+            {
+                const MWWorld::Ptr& object = candidate.mPtr;
+                if (object.isEmpty() || !object.getClass().isItem(object))
+                    continue;
+
+                bool alreadyStruck = false;
+                for (const MWWorld::LiveCellRefBase* ref : struck)
+                    if (ref == object.mRef)
+                    {
+                        alreadyStruck = true;
+                        break;
+                    }
+                if (alreadyStruck)
+                    continue;
+
+                const float fraction = std::clamp(((candidate.mCenter - from) * delta) / lengthSquared, 0.f, 1.f);
+                const osg::Vec3f contact = from + delta * fraction;
+                const float radius = std::max(candidate.mRadius, 1.f) + contactPadding;
+                if ((candidate.mCenter - contact).length2() > radius * radius)
+                    continue;
+
+                // The weapon sweep may pass through a wall visually. Keep the
+                // same world/door/terrain occlusion rule as ordinary melee hits.
+                const auto obstruction = mPhysics->castRay(from, contact, { attacker }, {},
+                    MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
+                        | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_DynamicDetail,
+                    MWPhysics::CollisionType_Dynamic);
+                if (obstruction.mHit && (obstruction.mHitPos - contact).length2() > 100.f)
+                    continue;
+
+                if (mPhysics->strikeObject(object, velocityChange, contact, source))
+                {
+                    struck.push_back(object.mRef);
+                    if (struck.size() >= maxObjects)
+                        return true;
+                }
+            }
+        }
+        return !struck.empty();
+    }
+
     void World::knockObjectsWithMeleeAttack(
         const MWWorld::Ptr& attacker, const MWWorld::Ptr& weapon, int attackType, float attackStrength)
     {
