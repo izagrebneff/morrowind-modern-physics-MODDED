@@ -1590,6 +1590,12 @@ namespace MWWorld
         mPhysics->explode(center, radius, 600.f);
     }
 
+    bool World::strikeRagdollsAlongMeleeSweep(
+        const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse)
+    {
+        return !segments.empty() && mPhysics->strikeRagdollsAlongMeleeSweep(segments, impulse);
+    }
+
     void World::knockObjectsWithMeleeAttack(
         const MWWorld::Ptr& attacker, const MWWorld::Ptr& weapon, int attackType, float attackStrength)
     {
