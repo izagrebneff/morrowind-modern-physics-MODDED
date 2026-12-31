@@ -867,8 +867,8 @@ namespace MWPhysics
             const float along = target->second;
 
             // Static walls, doors and terrain shield the corpse from melee.
-            constexpr int meleeOccluders
-                = CollisionType_World | CollisionType_Door | CollisionType_HeightMap;
+            constexpr int meleeOccluders = CollisionType_World | CollisionType_Door | CollisionType_HeightMap
+                | CollisionType_Dynamic | CollisionType_DynamicDetail;
             if (castRay(from, target->first, {}, {}, meleeOccluders, CollisionType_Actor).mHit)
                 continue;
             if (along < nearestAlong)
