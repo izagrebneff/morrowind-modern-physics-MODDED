@@ -1640,6 +1640,15 @@ namespace MWWorld
                 if ((candidate.mCenter - contact).length2() > radius * radius)
                     continue;
 
+                // The weapon sweep may pass through a wall visually. Keep the
+                // same world/door/terrain occlusion rule as ordinary melee hits.
+                const obstruction = mPhysics->castRay(from, contact, { attacker }, {},
+                    MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
+                        | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_DynamicDetail,
+                    MWPhysics::CollisionType_Dynamic);
+                if (obstruction.mHit && (obstruction.mHitPos - contact).length2() > 100.f)
+                    continue;
+
                 if (mPhysics->strikeObject(object, velocityChange, contact, source))
                 {
                     struck.push_back(object.mRef);
