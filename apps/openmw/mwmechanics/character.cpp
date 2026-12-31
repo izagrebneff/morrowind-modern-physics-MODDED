@@ -1338,14 +1338,17 @@ namespace MWMechanics
                             std::abs(previousScale.z()), std::abs(currentScale.x()),
                             std::abs(currentScale.y()), std::abs(currentScale.z()) }));
 
-                constexpr float maximumStepTravel = 12.f;
-                const float maximumStepAngle = osg::DegreesToRadians(10.f);
+                // Keep the swept weapon volume continuous during fast swings.
+                // Smaller translation and angular steps reduce tunnelling at the
+                // blade tip without changing the collision tests performed per step.
+                constexpr float maximumStepTravel = 6.f;
+                const float maximumStepAngle = osg::DegreesToRadians(5.f);
                 const float estimatedTravel = (currentTranslation - previousTranslation).length()
                     + maximumRadius * rotationAngle;
                 const int substeps = std::clamp(
                     std::max(static_cast<int>(std::ceil(estimatedTravel / maximumStepTravel)),
                         static_cast<int>(std::ceil(rotationAngle / maximumStepAngle))),
-                    1, 16);
+                    1, 32);
 
                 float earliestContact = std::numeric_limits<float>::max();
                 osg::Matrixf previousStepTransform = mPreviousMeleeWeaponTransform;
