@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include "worldimp.hpp"
 
 #include <charconv>
