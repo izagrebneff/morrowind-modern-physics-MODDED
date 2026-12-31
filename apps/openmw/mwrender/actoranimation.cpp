@@ -6,6 +6,9 @@
 
 #include <osg/Group>
 #include <osg/Node>
+#include <osg/Geode>
+#include <osg/Geometry>
+#include <osg/Array>
 #include <osg/Vec4f>
 
 #include <components/esm3/loadbody.hpp>
@@ -43,6 +46,62 @@
 
 namespace MWRender
 {
+    namespace
+    {
+        class MeleeWeaponGeometryVisitor final : public osg::NodeVisitor
+        {
+        public:
+            explicit MeleeWeaponGeometryVisitor(osg::Node* root)
+                : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
+                , mRoot(root)
+            {
+            }
+
+            void apply(osg::Geode& geode) override
+            {
+                osg::NodePath path = getNodePath();
+                if (path.empty() || path.front() != mRoot)
+                {
+                    traverse(geode);
+                    return;
+                }
+
+                path.erase(path.begin());
+                const osg::Matrixf toWeapon = osg::computeLocalToWorld(path);
+                for (unsigned drawableIndex = 0; drawableIndex < geode.getNumDrawables(); ++drawableIndex)
+                {
+                    const osg::Geometry* geometry = geode.getDrawable(drawableIndex)->asGeometry();
+                    if (!geometry || !geometry->getVertexArray())
+                        continue;
+
+                    const osg::Vec3Array* vertices = dynamic_cast<const osg::Vec3Array*>(geometry->getVertexArray());
+                    if (vertices && !vertices->empty())
+                    {
+                        const std::size_t stride = std::max<std::size_t>(1, (vertices->size() + 31) / 32);
+                        for (std::size_t i = 0; i < vertices->size() && mPoints.size() < 128; i += stride)
+                            mPoints.push_back((*vertices)[i] * toWeapon);
+                    }
+
+                    const osg::Vec3dArray* doubleVertices
+                        = dynamic_cast<const osg::Vec3dArray*>(geometry->getVertexArray());
+                    if (doubleVertices && !doubleVertices->empty())
+                    {
+                        const std::size_t stride = std::max<std::size_t>(1, (doubleVertices->size() + 31) / 32);
+                        for (std::size_t i = 0; i < doubleVertices->size() && mPoints.size() < 128; i += stride)
+                            mPoints.push_back(osg::Vec3f((*doubleVertices)[i]) * toWeapon);
+                    }
+                }
+                traverse(geode);
+            }
+
+            const std::vector<osg::Vec3f>& getPoints() const { return mPoints; }
+
+        private:
+            osg::Node* mRoot;
+            std::vector<osg::Vec3f> mPoints;
+        };
+    }
+
 
     std::optional<osg::Matrixf> ActorAnimation::getCarriedItemWorldMatrix(bool left) const
     {
@@ -80,38 +139,46 @@ namespace MWRender
         {
             mMeleeWeaponSweepNode = weaponNode;
             mMeleeWeaponLocalSweepPoints.clear();
-            osg::ComputeBoundsVisitor visitor;
-            weaponNode->accept(visitor);
-            const osg::BoundingBox bounds = visitor.getBoundingBox();
-            if (bounds.valid())
+            // Prefer points taken from the actual weapon mesh. Bounding-box samples
+            // can report contacts in empty space around curved or irregular weapons.
+            MeleeWeaponGeometryVisitor geometryVisitor(weaponNode);
+            weaponNode->accept(geometryVisitor);
+            mMeleeWeaponLocalSweepPoints = geometryVisitor.getPoints();
+
+            // Some legacy NIFs expose no directly readable Vec3 vertex array. Keep
+            // the full 3D bounds grid as a deterministic fallback for those meshes.
+            if (mMeleeWeaponLocalSweepPoints.empty())
             {
-                const osg::Vec3f minimum = bounds._min;
-                const osg::Vec3f maximum = bounds._max;
-                const osg::Vec3f extent = maximum - minimum;
-                std::array<unsigned, 3> axes{ 0, 1, 2 };
-                std::sort(axes.begin(), axes.end(), [&](unsigned lhs, unsigned rhs) {
-                    return extent[lhs] > extent[rhs];
-                });
-                if (extent[axes[0]] >= 1.f)
+                osg::ComputeBoundsVisitor visitor;
+                weaponNode->accept(visitor);
+                const osg::BoundingBox bounds = visitor.getBoundingBox();
+                if (bounds.valid())
                 {
-                    constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
-                    constexpr std::array<float, 3> acrossWidth{ 0.15f, 0.5f, 0.85f };
-                    constexpr std::array<float, 3> acrossThickness{ 0.15f, 0.5f, 0.85f };
-                    // Sample the weapon's full three-dimensional bounds. The old
-                    // center-plane grid could miss glancing contacts on broad blades
-                    // and thick weapon meshes when their sweep crossed an actor.
-                    mMeleeWeaponLocalSweepPoints.reserve(
-                        along.size() * acrossWidth.size() * acrossThickness.size());
-                    for (float lengthFactor : along)
-                        for (float widthFactor : acrossWidth)
-                            for (float thicknessFactor : acrossThickness)
-                            {
-                                osg::Vec3f point = minimum;
-                                point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
-                                point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
-                                point[axes[2]] = minimum[axes[2]] + extent[axes[2]] * thicknessFactor;
-                                mMeleeWeaponLocalSweepPoints.push_back(point);
-                            }
+                    const osg::Vec3f minimum = bounds._min;
+                    const osg::Vec3f maximum = bounds._max;
+                    const osg::Vec3f extent = maximum - minimum;
+                    std::array<unsigned, 3> axes{ 0, 1, 2 };
+                    std::sort(axes.begin(), axes.end(), [&](unsigned lhs, unsigned rhs) {
+                        return extent[lhs] > extent[rhs];
+                    });
+                    if (extent[axes[0]] >= 1.f)
+                    {
+                        constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
+                        constexpr std::array<float, 3> acrossWidth{ 0.15f, 0.5f, 0.85f };
+                        constexpr std::array<float, 3> acrossThickness{ 0.15f, 0.5f, 0.85f };
+                        mMeleeWeaponLocalSweepPoints.reserve(
+                            along.size() * acrossWidth.size() * acrossThickness.size());
+                        for (float lengthFactor : along)
+                            for (float widthFactor : acrossWidth)
+                                for (float thicknessFactor : acrossThickness)
+                                {
+                                    osg::Vec3f point = minimum;
+                                    point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
+                                    point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
+                                    point[axes[2]] = minimum[axes[2]] + extent[axes[2]] * thicknessFactor;
+                                    mMeleeWeaponLocalSweepPoints.push_back(point);
+                                }
+                    }
                 }
             }
         }
