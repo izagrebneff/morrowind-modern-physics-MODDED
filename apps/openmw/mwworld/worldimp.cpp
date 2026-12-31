@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include "worldimp.hpp"
 
 #include <charconv>
@@ -1603,61 +1604,79 @@ namespace MWWorld
         if (segments.empty() || attacker.isEmpty() || velocityChange.length2() < 1.f)
             return false;
 
-        std::vector<const MWWorld::LiveCellRefBase*> struck;
+        // Query the physics broad phase once for the complete sampled sweep.
+        // Querying once per segment repeated a full dynamic-body scan for every
+        // sample and could also test the same prop several times in one swing.
+        osg::Vec3f boundsMin = segments.front().first;
+        osg::Vec3f boundsMax = segments.front().first;
+        for (const auto& [from, to] : segments)
+        {
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                boundsMin[axis] = std::min(boundsMin[axis], std::min(from[axis], to[axis]));
+                boundsMax[axis] = std::max(boundsMax[axis], std::max(from[axis], to[axis]));
+            }
+        }
+
+        const osg::Vec3f queryCenter = (boundsMin + boundsMax) * 0.5f;
+        float queryRadius = 96.f;
+        for (const auto& [from, to] : segments)
+            queryRadius = std::max(queryRadius,
+                std::max((from - queryCenter).length(), (to - queryCenter).length()) + 96.f);
+
+        const auto candidates = mPhysics->getDynamicObjectsInRange(queryCenter, queryRadius);
+        if (candidates.empty())
+            return false;
+
         constexpr float contactPadding = 22.f;
         constexpr size_t maxObjects = 6;
         const osg::Vec3f source = attacker.getRefData().getPosition().asVec3();
+        size_t struckCount = 0;
 
-        for (const auto& [from, to] : segments)
+        for (const auto& candidate : candidates)
         {
-            const osg::Vec3f delta = to - from;
-            const float lengthSquared = delta.length2();
-            if (lengthSquared < 1e-3f)
+            const MWWorld::Ptr& object = candidate.mPtr;
+            if (object.isEmpty() || !object.getClass().isItem(object))
                 continue;
 
-            const osg::Vec3f midpoint = (from + to) * 0.5f;
-            const float searchRadius = std::sqrt(lengthSquared) * 0.5f + 96.f;
-            const auto candidates = mPhysics->getDynamicObjectsInRange(midpoint, searchRadius);
-            for (const auto& candidate : candidates)
+            // Find the closest point on any sampled weapon segment. Each
+            // candidate is then tested and struck at most once per swing.
+            osg::Vec3f contact;
+            float closestDistanceSquared = std::numeric_limits<float>::max();
+            for (const auto& [from, to] : segments)
             {
-                const MWWorld::Ptr& object = candidate.mPtr;
-                if (object.isEmpty() || !object.getClass().isItem(object))
-                    continue;
-
-                bool alreadyStruck = false;
-                for (const MWWorld::LiveCellRefBase* ref : struck)
-                    if (ref == object.mRef)
-                    {
-                        alreadyStruck = true;
-                        break;
-                    }
-                if (alreadyStruck)
+                const osg::Vec3f delta = to - from;
+                const float lengthSquared = delta.length2();
+                if (lengthSquared < 1e-3f)
                     continue;
 
                 const float fraction = std::clamp(((candidate.mCenter - from) * delta) / lengthSquared, 0.f, 1.f);
-                const osg::Vec3f contact = from + delta * fraction;
-                const float radius = std::max(candidate.mRadius, 1.f) + contactPadding;
-                if ((candidate.mCenter - contact).length2() > radius * radius)
-                    continue;
-
-                // The weapon sweep may pass through a wall visually. Keep the
-                // same world/door/terrain occlusion rule as ordinary melee hits.
-                const auto obstruction = mPhysics->castRay(from, contact, { attacker }, {},
-                    MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
-                        | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_DynamicDetail,
-                    MWPhysics::CollisionType_Dynamic);
-                if (obstruction.mHit && (obstruction.mHitPos - contact).length2() > 100.f)
-                    continue;
-
-                if (mPhysics->strikeObject(object, velocityChange, contact, source))
+                const osg::Vec3f point = from + delta * fraction;
+                const float distanceSquared = (candidate.mCenter - point).length2();
+                if (distanceSquared < closestDistanceSquared)
                 {
-                    struck.push_back(object.mRef);
-                    if (struck.size() >= maxObjects)
-                        return true;
+                    closestDistanceSquared = distanceSquared;
+                    contact = point;
                 }
             }
+
+            const float radius = std::max(candidate.mRadius, 1.f) + contactPadding;
+            if (closestDistanceSquared > radius * radius)
+                continue;
+
+            // The weapon sweep may pass through a wall visually. Keep the
+            // same world/door/terrain occlusion rule as ordinary melee hits.
+            const auto obstruction = mPhysics->castRay(contact, candidate.mCenter, { attacker }, {},
+                MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door
+                    | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_DynamicDetail,
+                MWPhysics::CollisionType_Dynamic);
+            if (obstruction.mHit && (obstruction.mHitPos - candidate.mCenter).length2() > 100.f)
+                continue;
+
+            if (mPhysics->strikeObject(object, velocityChange, contact, source) && ++struckCount >= maxObjects)
+                return true;
         }
-        return !struck.empty();
+        return struckCount > 0;
     }
 
     void World::knockObjectsWithMeleeAttack(
