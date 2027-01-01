@@ -409,10 +409,12 @@ namespace MWMechanics
         if (recovery)
         {
             const float side = stats.consumeHitReactionSide();
+            const float impactStrength = stats.consumeHitReactionStrength();
             if (side != 0.f)
             {
-                mHitReactionYawRadians = -side * 0.18f;
-                mHitReactionTime = 0.28f;
+                // Scale the visible recoil with the damage relative to the victim's health.
+                mHitReactionYawRadians = -side * (0.07f + 0.20f * impactStrength);
+                mHitReactionTime = 0.18f + 0.16f * impactStrength;
             }
         }
         bool isSwimming = world->isSwimming(mPtr);
