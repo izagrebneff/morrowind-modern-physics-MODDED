@@ -585,6 +585,13 @@ namespace MWRender
             localPoints.clear();
             return false;
         }
+        /// Return stable local samples and world transform for the carried item on the requested hand.
+        virtual bool getCarriedItemSweepPose(bool left, std::vector<osg::Vec3f>& localPoints,
+            osg::Matrixf& worldTransform) const
+        {
+            localPoints.clear();
+            return false;
+        }
 
         MWWorld::MovementDirectionFlags getSupportedMovementDirections(
             std::span<const std::string_view> prefixes) const;
