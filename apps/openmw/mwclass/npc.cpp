@@ -22,6 +22,7 @@
 #include <components/esm3/npcstate.hpp>
 #include <components/settings/values.hpp>
 #include <components/vfs/pathutil.hpp>
+#include <components/sceneutil/positionattitudetransform.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
