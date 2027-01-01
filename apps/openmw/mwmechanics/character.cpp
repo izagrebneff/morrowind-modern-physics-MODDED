@@ -65,6 +65,18 @@
 namespace
 {
 
+    // Squared distance from a point to a finite segment, used to compare the
+    // attacker's swept weapon samples with the defender's current shield surface.
+    float pointSegmentDistanceSquared(const osg::Vec3f& point, const osg::Vec3f& from, const osg::Vec3f& to)
+    {
+        const osg::Vec3f delta = to - from;
+        const float lengthSquared = delta.length2();
+        if (lengthSquared <= 1e-4f)
+            return (point - from).length2();
+        const float fraction = std::clamp(((point - from) * delta) / lengthSquared, 0.f, 1.f);
+        return (point - (from + delta * fraction)).length2();
+    }
+
     const ESM::RefId wolfRun = ESM::RefId::stringRefId("WolfRun");
 
     std::string_view getBestAttack(const ESM::Weapon* weapon)
@@ -1442,8 +1454,51 @@ namespace MWMechanics
             }
         }
 
+        // Compare the weapon's swept samples against the defender's actual left-hand
+        // shield surface. A close geometric contact promotes the hit into the normal
+        // block path, where shield durability/fatigue and block animations are handled.
+        bool physicalShieldContact = false;
+        if (!mAttackVictim.isEmpty() && mAttackVictim.getClass().isActor() && !ragdollSweepSegments.empty())
+        {
+            const MWRender::Animation* victimAnimation
+                = MWBase::Environment::get().getWorld()->getAnimation(mAttackVictim);
+            std::vector<osg::Vec3f> shieldLocalPoints;
+            osg::Matrixf shieldTransform;
+            if (victimAnimation && victimAnimation->getCarriedItemSweepPose(true, shieldLocalPoints, shieldTransform)
+                && !shieldLocalPoints.empty())
+            {
+                // The mesh samples are discrete (vertices, edge midpoints and triangle
+                // centroids); a small tolerance accounts for gaps between adjacent samples.
+                constexpr float shieldContactTolerance = 20.f;
+                constexpr float shieldContactToleranceSquared = shieldContactTolerance * shieldContactTolerance;
+                for (const osg::Vec3f& localPoint : shieldLocalPoints)
+                {
+                    const osg::Vec3f shieldPoint = localPoint * shieldTransform;
+                    for (const auto& [from, to] : ragdollSweepSegments)
+                    {
+                        if (pointSegmentDistanceSquared(shieldPoint, from, to) <= shieldContactToleranceSquared)
+                        {
+                            physicalShieldContact = true;
+                            break;
+                        }
+                    }
+                    if (physicalShieldContact)
+                        break;
+                }
+            }
+        }
+
+        if (!mAttackVictim.isEmpty() && mAttackVictim.getClass().isActor())
+        {
+            auto& victimStats = mAttackVictim.getClass().getCreatureStats(mAttackVictim);
+            victimStats.setPhysicalParryContact(physicalShieldContact);
+            if (physicalShieldContact)
+                mAttackSuccess = true; // resolve the collision through blockMeleeAttack, even if the hit roll missed
+        }
         mPtr.getClass().hit(mPtr, mAttackStrength, mAttackWindUp, attackType,
             mAttackVictim, mAttackHitPos, mAttackSuccess);
+        if (!mAttackVictim.isEmpty() && mAttackVictim.getClass().isActor())
+            mAttackVictim.getClass().getCreatureStats(mAttackVictim).setPhysicalParryContact(false);
         if (!ragdollSweepSegments.empty())
         {
             MWBase::World* world = MWBase::Environment::get().getWorld();
