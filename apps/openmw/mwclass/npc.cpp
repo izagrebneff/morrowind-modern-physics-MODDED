@@ -685,6 +685,8 @@ namespace MWClass
                     lateral = (ptr.getRefData().getPosition().asVec3()
                         - victim.getRefData().getPosition().asVec3()) * right;
                 otherstats.setHitReactionSide(lateral >= 0.f ? 1.f : -1.f);
+                const float healthCapacity = std::max(1.f, otherstats.getHealth().getModified());
+                otherstats.setHitReactionStrength(std::clamp(damage / healthCapacity * 4.f, 0.15f, 1.f));
                 otherstats.setHitRecovery(true);
             }
         }
