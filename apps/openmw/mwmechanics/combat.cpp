@@ -210,6 +210,12 @@ namespace MWMechanics
 
             blockerStats.setBlock(true);
 
+            // A confirmed geometry parry also interrupts the attacker's swing.
+            // Reuse the existing hit-recovery animation path for a short recoil;
+            // no damage is applied to the attacker.
+            if (blockerStats.getPhysicalParryContact())
+                attacker.getClass().getCreatureStats(attacker).setHitRecovery(true);
+
             if (blocker == getPlayer())
                 blocker.getClass().skillUsageSucceeded(blocker, ESM::Skill::Block, ESM::Skill::Block_Success);
 
