@@ -48,6 +48,7 @@ namespace MWRender
         std::optional<osg::Matrixf> getCarriedItemWorldMatrix(bool left) const;
         std::vector<osg::Vec3f> getMeleeWeaponSweepPoints() const override;
         bool getMeleeWeaponSweepPose(std::vector<osg::Vec3f>& localPoints, osg::Matrixf& worldTransform) const override;
+        bool getCarriedItemSweepPose(bool left, std::vector<osg::Vec3f>& localPoints, osg::Matrixf& worldTransform) const override;
         virtual const PartHolder* getCarriedItemPart(bool) const { return nullptr; }
 
     protected:
@@ -77,9 +78,9 @@ namespace MWRender
         typedef std::map<MWWorld::ConstPtr, osg::ref_ptr<SceneUtil::LightSource>> ItemLightMap;
         ItemLightMap mItemLights;
 
-        // Weapon-local sweep samples are rebuilt only when the equipped weapon node changes.
-        mutable osg::observer_ptr<osg::Node> mMeleeWeaponSweepNode;
-        mutable std::vector<osg::Vec3f> mMeleeWeaponLocalSweepPoints;
+        // Per-hand sweep samples are rebuilt only when the attached item node changes.
+        mutable std::array<osg::observer_ptr<osg::Node>, 2> mCarriedItemSweepNodes;
+        mutable std::array<std::vector<osg::Vec3f>, 2> mCarriedItemLocalSweepPoints;
     };
 
 }
