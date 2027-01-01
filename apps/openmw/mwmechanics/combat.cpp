@@ -176,7 +176,8 @@ namespace MWMechanics
         int x = std::clamp(static_cast<int>(blockerTerm - attackerTerm), iBlockMinChance, iBlockMaxChance);
 
         auto& prng = MWBase::Environment::get().getWorld()->getPrng();
-        if (Misc::Rng::roll0to99(prng) < x)
+        // A confirmed weapon/shield geometry contact is a physical parry, not a random block roll.
+        if (blockerStats.getPhysicalParryContact() || Misc::Rng::roll0to99(prng) < x)
         {
             MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();
             const ESM::RefId skill = shield->getClass().getEquipmentSkill(*shield);
