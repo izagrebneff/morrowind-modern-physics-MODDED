@@ -675,7 +675,7 @@ namespace MWClass
 
         if (healthdmg && damage > 0.f)
         {
-            if (const osg::Node* victimNode = victim.getRefData().getBaseNode())
+            if (const auto* victimNode = victim.getRefData().getBaseNode())
             {
                 const osg::Vec3f right = victimNode->getAttitude() * osg::Vec3f(1, 0, 0);
                 float lateral = (hitPosition - victim.getRefData().getPosition().asVec3()) * right;
