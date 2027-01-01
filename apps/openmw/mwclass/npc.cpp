@@ -675,11 +675,16 @@ namespace MWClass
 
         if (healthdmg && damage > 0.f)
         {
-            const osg::Vec3f right = victim.getRefData().getBaseNode()->getAttitude() * osg::Vec3f(1, 0, 0);
-            float lateral = (hitPosition - victim.getRefData().getPosition().asVec3()) * right;
-            if (std::abs(lateral) < 1.f)
-                lateral = (ptr.getRefData().getPosition().asVec3() - victim.getRefData().getPosition().asVec3()) * right;
-            otherstats.setHitReactionSide(lateral >= 0.f ? 1.f : -1.f);
+            if (const osg::Node* victimNode = victim.getRefData().getBaseNode())
+            {
+                const osg::Vec3f right = victimNode->getAttitude() * osg::Vec3f(1, 0, 0);
+                float lateral = (hitPosition - victim.getRefData().getPosition().asVec3()) * right;
+                if (std::abs(lateral) < 1.f)
+                    lateral = (ptr.getRefData().getPosition().asVec3()
+                        - victim.getRefData().getPosition().asVec3()) * right;
+                otherstats.setHitReactionSide(lateral >= 0.f ? 1.f : -1.f);
+                otherstats.setHitRecovery(true);
+            }
         }
 
         MWMechanics::diseaseContact(victim, ptr);
