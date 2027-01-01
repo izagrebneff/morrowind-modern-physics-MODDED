@@ -4,6 +4,7 @@
 #include <MyGUI_UString.h>
 
 #include <format>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 
