@@ -68,6 +68,7 @@ namespace MWMechanics
         bool mKnockdownOverOneFrame = false;
         bool mHitRecovery = false;
         bool mBlock = false;
+        bool mPhysicalParryContact = false; // transient: current melee sweep touched equipped shield geometry
         osg::Vec3f mDeathKick; // how the killing blow throws the body
         bool mMagicDeathKick = false; // transient; use a whole-body launch for fatal spells
         float mMeleeSwingSide = 0.f; // transient: -1 left, +1 right, 0 unknown
@@ -264,6 +265,10 @@ namespace MWMechanics
         /// while the synchronous melee-hit event is being dispatched.
         void setMeleeSwingSide(float side) { mMeleeSwingSide = std::clamp(side, -1.f, 1.f); }
         float getMeleeSwingSide() const { return mMeleeSwingSide; }
+
+        /// True only while the current synchronous hit is being resolved and its weapon sweep touched shield geometry.
+        void setPhysicalParryContact(bool value) { mPhysicalParryContact = value; }
+        bool getPhysicalParryContact() const { return mPhysicalParryContact; }
 
         void queueMeleeSwingSide(const ESM::RefNum& attackerId, float side)
         {
