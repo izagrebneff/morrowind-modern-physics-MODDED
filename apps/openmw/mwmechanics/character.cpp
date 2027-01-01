@@ -406,6 +406,15 @@ namespace MWMechanics
         bool recovery = stats.getHitRecovery();
         bool knockdown = stats.getKnockedDown();
         bool block = stats.getBlock() && !knockout && !recovery && !knockdown;
+        if (recovery)
+        {
+            const float side = stats.consumeHitReactionSide();
+            if (side != 0.f)
+            {
+                mHitReactionYawRadians = -side * 0.18f;
+                mHitReactionTime = 0.28f;
+            }
+        }
         bool isSwimming = world->isSwimming(mPtr);
 
         stats.setBlock(false);
@@ -2453,12 +2462,19 @@ namespace MWMechanics
             }
 
             mAnimation->setLegsYawRadians(stats.getSideMovementAngle());
-            if (stats.getDrawState() == MWMechanics::DrawState::Nothing || inwater)
-                mAnimation->setUpperBodyYawRadians(stats.getSideMovementAngle() / 2);
-            else
-                mAnimation->setUpperBodyYawRadians(stats.getSideMovementAngle() / 4);
+            float upperBodyYaw = (stats.getDrawState() == MWMechanics::DrawState::Nothing || inwater)
+                ? stats.getSideMovementAngle() / 2
+                : stats.getSideMovementAngle() / 4;
             if (smoothMovement && !isPlayer && !inwater)
-                mAnimation->setUpperBodyYawRadians(mAnimation->getUpperBodyYawRadians() + mAnimation->getHeadYaw() / 2);
+                upperBodyYaw += mAnimation->getHeadYaw() / 2;
+            if (mHitReactionTime > 0.f)
+            {
+                mHitReactionTime = std::max(0.f, mHitReactionTime - duration);
+                upperBodyYaw += mHitReactionYawRadians * (mHitReactionTime / 0.28f);
+            }
+            else
+                mHitReactionYawRadians = 0.f;
+            mAnimation->setUpperBodyYawRadians(upperBodyYaw);
 
             speed = cls.getCurrentSpeed(mPtr);
             vec.x() *= speed;
