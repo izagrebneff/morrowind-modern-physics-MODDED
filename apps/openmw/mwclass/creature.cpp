@@ -2,6 +2,7 @@
 
 #include <MyGUI_TextIterator.h>
 #include <MyGUI_UString.h>
+#include <cmath>
 
 #include <components/esm3/creaturestate.hpp>
 #include <components/esm3/loadclas.hpp>
