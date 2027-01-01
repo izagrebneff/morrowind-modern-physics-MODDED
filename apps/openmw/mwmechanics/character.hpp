@@ -165,6 +165,8 @@ namespace MWMechanics
 
         CharacterState mHitState{ CharState_None };
         std::string mCurrentHit;
+        float mHitReactionYawRadians{ 0.f };
+        float mHitReactionTime{ 0.f };
 
         UpperBodyState mUpperBodyState{ UpperBodyState::None };
         bool mRagdoll = false; // the body is a ragdoll, which drives the bones

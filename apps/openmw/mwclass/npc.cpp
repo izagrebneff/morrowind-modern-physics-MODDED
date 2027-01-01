@@ -4,6 +4,7 @@
 #include <MyGUI_UString.h>
 
 #include <format>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 
@@ -21,6 +22,7 @@
 #include <components/esm3/npcstate.hpp>
 #include <components/settings/values.hpp>
 #include <components/vfs/pathutil.hpp>
+#include <components/sceneutil/positionattitudetransform.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -672,6 +674,20 @@ namespace MWClass
 
         if (victim == MWMechanics::getPlayer() && MWBase::Environment::get().getWorld()->getGodModeState())
             damage = 0;
+
+        if (healthdmg && damage > 0.f)
+        {
+            if (const auto* victimNode = victim.getRefData().getBaseNode())
+            {
+                const osg::Vec3f right = victimNode->getAttitude() * osg::Vec3f(1, 0, 0);
+                float lateral = (hitPosition - victim.getRefData().getPosition().asVec3()) * right;
+                if (std::abs(lateral) < 1.f)
+                    lateral = (ptr.getRefData().getPosition().asVec3()
+                        - victim.getRefData().getPosition().asVec3()) * right;
+                otherstats.setHitReactionSide(lateral >= 0.f ? 1.f : -1.f);
+                otherstats.setHitRecovery(true);
+            }
+        }
 
         MWMechanics::diseaseContact(victim, ptr);
 
