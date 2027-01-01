@@ -158,32 +158,38 @@ namespace MWRender
     bool ActorAnimation::getMeleeWeaponSweepPose(
         std::vector<osg::Vec3f>& localPoints, osg::Matrixf& worldTransform) const
     {
+        return getCarriedItemSweepPose(false, localPoints, worldTransform);
+    }
+
+    bool ActorAnimation::getCarriedItemSweepPose(
+        bool left, std::vector<osg::Vec3f>& localPoints, osg::Matrixf& worldTransform) const
+    {
         localPoints.clear();
-        const PartHolder* part = getCarriedItemPart(false);
+        const std::size_t handIndex = left ? 1 : 0;
+        const PartHolder* part = getCarriedItemPart(left);
         if (part == nullptr || !part->getNode())
         {
-            mMeleeWeaponSweepNode = nullptr;
-            mMeleeWeaponLocalSweepPoints.clear();
+            mCarriedItemSweepNodes[handIndex] = nullptr;
+            mCarriedItemLocalSweepPoints[handIndex].clear();
             return false;
         }
 
-        osg::Node* weaponNode = part->getNode();
-        if (mMeleeWeaponSweepNode.get() != weaponNode)
+        osg::Node* itemNode = part->getNode();
+        std::vector<osg::Vec3f>& cachedPoints = mCarriedItemLocalSweepPoints[handIndex];
+        if (mCarriedItemSweepNodes[handIndex].get() != itemNode)
         {
-            mMeleeWeaponSweepNode = weaponNode;
-            mMeleeWeaponLocalSweepPoints.clear();
-            // Prefer points taken from the actual weapon mesh. Bounding-box samples
-            // can report contacts in empty space around curved or irregular weapons.
-            MeleeWeaponGeometryVisitor geometryVisitor(weaponNode);
-            weaponNode->accept(geometryVisitor);
-            mMeleeWeaponLocalSweepPoints = geometryVisitor.getPoints();
+            mCarriedItemSweepNodes[handIndex] = itemNode;
+            cachedPoints.clear();
+            MeleeWeaponGeometryVisitor geometryVisitor(itemNode);
+            itemNode->accept(geometryVisitor);
+            cachedPoints = geometryVisitor.getPoints();
 
-            // Some legacy NIFs expose no directly readable Vec3 vertex array. Keep
-            // the full 3D bounds grid as a deterministic fallback for those meshes.
-            if (mMeleeWeaponLocalSweepPoints.empty())
+            // Some legacy NIFs expose no directly readable Vec3 vertex array.
+            // Retain a deterministic 3D bounds grid as a fallback.
+            if (cachedPoints.empty())
             {
                 osg::ComputeBoundsVisitor visitor;
-                weaponNode->accept(visitor);
+                itemNode->accept(visitor);
                 const osg::BoundingBox bounds = visitor.getBoundingBox();
                 if (bounds.valid())
                 {
@@ -199,8 +205,7 @@ namespace MWRender
                         constexpr std::array<float, 5> along{ 0.05f, 0.275f, 0.5f, 0.725f, 0.95f };
                         constexpr std::array<float, 3> acrossWidth{ 0.15f, 0.5f, 0.85f };
                         constexpr std::array<float, 3> acrossThickness{ 0.15f, 0.5f, 0.85f };
-                        mMeleeWeaponLocalSweepPoints.reserve(
-                            along.size() * acrossWidth.size() * acrossThickness.size());
+                        cachedPoints.reserve(along.size() * acrossWidth.size() * acrossThickness.size());
                         for (float lengthFactor : along)
                             for (float widthFactor : acrossWidth)
                                 for (float thicknessFactor : acrossThickness)
@@ -209,22 +214,22 @@ namespace MWRender
                                     point[axes[0]] = minimum[axes[0]] + extent[axes[0]] * lengthFactor;
                                     point[axes[1]] = minimum[axes[1]] + extent[axes[1]] * widthFactor;
                                     point[axes[2]] = minimum[axes[2]] + extent[axes[2]] * thicknessFactor;
-                                    mMeleeWeaponLocalSweepPoints.push_back(point);
+                                    cachedPoints.push_back(point);
                                 }
                     }
                 }
             }
         }
-        if (mMeleeWeaponLocalSweepPoints.empty())
+        if (cachedPoints.empty())
             return false;
 
         std::optional<osg::Matrixf> parentWorld;
-        for (osg::NodePath path : weaponNode->getParentalNodePaths())
+        for (osg::NodePath path : itemNode->getParentalNodePaths())
         {
             if (std::find(path.begin(), path.end(), mObjectRoot.get()) == path.end())
                 continue;
             if (path.size() >= 2 && path[path.size() - 2] == mObjectRoot.get())
-                parentWorld = getBoneWorldMatrix("Weapon Bone");
+                parentWorld = getBoneWorldMatrix(left ? "Shield Bone" : "Weapon Bone");
             else
             {
                 path.pop_back();
@@ -235,7 +240,7 @@ namespace MWRender
         if (!parentWorld)
             return false;
 
-        localPoints = mMeleeWeaponLocalSweepPoints;
+        localPoints = cachedPoints;
         worldTransform = *parentWorld;
         return true;
     }
