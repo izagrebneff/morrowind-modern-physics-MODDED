@@ -9,6 +9,7 @@
 #include <osg/Geode>
 #include <osg/Geometry>
 #include <osg/Array>
+#include <osg/TriangleFunctor>
 #include <osg/Vec4f>
 
 #include <components/esm3/loadbody.hpp>
@@ -48,6 +49,27 @@ namespace MWRender
 {
     namespace
     {
+        struct MeleeTriangleSampleCollector
+        {
+            std::vector<osg::Vec3f>* points = nullptr;
+            osg::Matrixf toWeapon;
+            static constexpr std::size_t MaximumPoints = 256;
+
+            void operator()(const osg::Vec3& a, const osg::Vec3& b, const osg::Vec3& c)
+            {
+                if (points == nullptr || points->size() + 4 > MaximumPoints)
+                    return;
+
+                const osg::Vec3f af(a);
+                const osg::Vec3f bf(b);
+                const osg::Vec3f cf(c);
+                points->push_back(((af + bf + cf) / 3.f) * toWeapon);
+                points->push_back(((af + bf) * 0.5f) * toWeapon);
+                points->push_back(((bf + cf) * 0.5f) * toWeapon);
+                points->push_back(((cf + af) * 0.5f) * toWeapon);
+            }
+        };
+
         class MeleeWeaponGeometryVisitor final : public osg::NodeVisitor
         {
         public:
@@ -78,7 +100,7 @@ namespace MWRender
                     if (vertices && !vertices->empty())
                     {
                         const std::size_t stride = std::max<std::size_t>(1, (vertices->size() + 31) / 32);
-                        for (std::size_t i = 0; i < vertices->size() && mPoints.size() < 128; i += stride)
+                        for (std::size_t i = 0; i < vertices->size() && mPoints.size() < 64; i += stride)
                             mPoints.push_back((*vertices)[i] * toWeapon);
                     }
 
@@ -87,9 +109,20 @@ namespace MWRender
                     if (doubleVertices && !doubleVertices->empty())
                     {
                         const std::size_t stride = std::max<std::size_t>(1, (doubleVertices->size() + 31) / 32);
-                        for (std::size_t i = 0; i < doubleVertices->size() && mPoints.size() < 128; i += stride)
+                        for (std::size_t i = 0; i < doubleVertices->size() && mPoints.size() < 64; i += stride)
                             mPoints.push_back(osg::Vec3f((*doubleVertices)[i]) * toWeapon);
                     }
+
+                    // Vertex-only sweeps can pass between widely spaced vertices.
+                    // Add triangle centroids and edge midpoints to cover the actual
+                    // rendered surface, including indexed and strip-based geometry.
+                    MeleeTriangleSampleCollector collector;
+                    collector.points = &mPoints;
+                    collector.toWeapon = toWeapon;
+                    osg::TriangleFunctor<MeleeTriangleSampleCollector> triangleFunctor;
+                    triangleFunctor.points = collector.points;
+                    triangleFunctor.toWeapon = collector.toWeapon;
+                    geometry->accept(triangleFunctor);
                 }
                 traverse(geode);
             }
