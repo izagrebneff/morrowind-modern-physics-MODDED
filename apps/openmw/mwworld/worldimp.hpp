@@ -410,6 +410,7 @@ namespace MWWorld
             float attackStrength) override;
         bool strikeRagdollsAlongMeleeSweep(
             const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse) override;
+        bool applyMeleeHitImpulse(const MWWorld::Ptr& actor, const osg::Vec3f& velocity) override;
         bool strikeDynamicObjectsAlongMeleeSweep(
             const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& velocityChange,
             const MWWorld::Ptr& attacker) override;
