@@ -1423,6 +1423,15 @@ namespace MWPhysics
         return nullptr;
     }
 
+    bool PhysicsSystem::applyMeleeHitImpulse(const MWWorld::Ptr& ptr, const osg::Vec3f& velocity)
+    {
+        Actor* actor = getActor(ptr);
+        if (actor == nullptr || actor->getPtr() != ptr)
+            return false;
+        actor->addMeleeHitImpulse(velocity);
+        return true;
+    }
+
     const Object* PhysicsSystem::getObject(const MWWorld::ConstPtr& ptr) const
     {
         ObjectMap::const_iterator found = mObjects.find(ptr.mRef);
@@ -1990,6 +1999,7 @@ namespace MWPhysics
         Actor& actor, bool inert, bool waterCollision, float slowFall, float waterlevel, bool isPlayer)
         : mPosition()
         , mBrutalLocomotionVelocity(actor.getBrutalLocomotionVelocity())
+        , mMeleeHitImpulseVelocity(actor.getMeleeHitImpulseVelocity() + actor.consumePendingMeleeHitImpulse())
         , mUseBrutalKinetics(isPlayer)
         , mStandingOn(nullptr)
         , mIsOnGround(actor.getOnGround())
