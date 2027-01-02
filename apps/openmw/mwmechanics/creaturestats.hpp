@@ -274,6 +274,7 @@ namespace MWMechanics
         void setHitReactionSide(float side) { mHitReactionSide = std::clamp(side, -1.f, 1.f); }
         float consumeHitReactionSide() { const float side = mHitReactionSide; mHitReactionSide = 0.f; return side; }
         void setHitReactionStrength(float strength) { mHitReactionStrength = std::clamp(strength, 0.f, 1.f); }
+        float getHitReactionStrength() const { return mHitReactionStrength; }
         float consumeHitReactionStrength() { const float strength = mHitReactionStrength; mHitReactionStrength = 0.f; return strength; }
 
         void queueMeleeSwingSide(const ESM::RefNum& attackerId, float side)
