@@ -112,6 +112,7 @@ namespace MWPhysics
         osg::Vec3f mInertia;
         // Actor-local Brutal movement state, carried through the threaded simulation.
         osg::Vec3f mBrutalLocomotionVelocity;
+        osg::Vec3f mMeleeHitImpulseVelocity;
         const bool mUseBrutalKinetics;
         const btCollisionObject* mStandingOn;
         bool mIsOnGround;
@@ -291,6 +292,7 @@ namespace MWPhysics
 
         Actor* getActor(const MWWorld::Ptr& ptr);
         const Actor* getActor(const MWWorld::ConstPtr& ptr) const;
+        bool applyMeleeHitImpulse(const MWWorld::Ptr& actor, const osg::Vec3f& velocity);
 
         const Object* getObject(const MWWorld::ConstPtr& ptr) const;
 
