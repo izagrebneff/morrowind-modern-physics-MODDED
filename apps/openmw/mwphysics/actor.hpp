@@ -121,6 +121,11 @@ namespace MWPhysics
         const osg::Vec3f& getBrutalLocomotionVelocity() const { return mBrutalLocomotionVelocity; }
         void setBrutalLocomotionVelocity(const osg::Vec3f& velocity) { mBrutalLocomotionVelocity = velocity; }
 
+        osg::Vec3f getMeleeHitImpulseVelocity() const;
+        osg::Vec3f consumePendingMeleeHitImpulse();
+        void addMeleeHitImpulse(const osg::Vec3f& velocity);
+        void setMeleeHitImpulseVelocity(const osg::Vec3f& velocity);
+
         void setOnGround(bool grounded);
 
         bool getOnGround() const { return mOnGround; }
@@ -189,6 +194,8 @@ namespace MWPhysics
 
         osg::Vec3f mForce;
         osg::Vec3f mBrutalLocomotionVelocity;
+        osg::Vec3f mMeleeHitImpulseVelocity;
+        osg::Vec3f mPendingMeleeHitImpulse;
         bool mOnGround;
         bool mOnSlope;
         bool mInternalCollisionMode;
