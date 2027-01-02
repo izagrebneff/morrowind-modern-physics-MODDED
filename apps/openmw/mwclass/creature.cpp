@@ -363,6 +363,16 @@ namespace MWClass
                 const float healthCapacity = std::max(1.f, otherstats.getHealth().getModified());
                 otherstats.setHitReactionStrength(std::clamp(damage / healthCapacity * 4.f, 0.15f, 1.f));
                 otherstats.setHitRecovery(true);
+
+                osg::Vec3f impulseDirection
+                    = victim.getRefData().getPosition().asVec3() - ptr.getRefData().getPosition().asVec3();
+                impulseDirection.z() = 0.f;
+                if (impulseDirection.normalize() < 0.001f)
+                    impulseDirection = victimNode->getAttitude() * osg::Vec3f(0.f, 1.f, 0.f);
+                const float impulseSpeed = 45.f + 115.f * otherstats.getHitReactionStrength();
+                MWBase::Environment::get().getWorld()->applyMeleeHitImpulse(
+                    victim, impulseDirection * impulseSpeed
+                        + osg::Vec3f(0.f, 0.f, 8.f * otherstats.getHitReactionStrength()));
             }
         }
 
