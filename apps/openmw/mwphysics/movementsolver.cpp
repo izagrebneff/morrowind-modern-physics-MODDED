@@ -182,6 +182,13 @@ namespace MWPhysics
                 velocity = velocity + actor.mInertia;
         }
 
+        // A hit impulse is a transient world-space velocity, independent of ordinary input.
+        // It still travels through the normal swept collision solver.
+        velocity += actor.mMeleeHitImpulseVelocity;
+        actor.mMeleeHitImpulseVelocity *= std::exp(-5.f * time);
+        if (actor.mMeleeHitImpulseVelocity.length2() < 1.f)
+            actor.mMeleeHitImpulseVelocity.set(0.f, 0.f, 0.f);
+
         // Now that we have the effective movement vector, apply wind forces to it
         if (worldData.mIsInStorm && velocity.length() > 0)
         {
@@ -304,6 +311,16 @@ namespace MWPhysics
                             = reject(actor.mBrutalLocomotionVelocity, wallNormal);
                     if (origPlaneNormal.z() < -0.5f && actor.mInertia.z() > 0.f)
                         actor.mInertia.z() = 0.f;
+                }
+
+                // Remove the component of a melee impulse pointing into a wall so it cannot
+                // accumulate behind an obstruction over subsequent physics frames.
+                if (!isWalkableSlope(origPlaneNormal))
+                {
+                    osg::Vec3f wallNormal(planeNormal.x(), planeNormal.y(), 0.f);
+                    if (wallNormal.normalize() > 0.001f
+                        && actor.mMeleeHitImpulseVelocity * wallNormal < 0.f)
+                        actor.mMeleeHitImpulseVelocity = reject(actor.mMeleeHitImpulseVelocity, wallNormal);
                 }
 
                 // Move up to what we ran into (with a bit of a collision margin)
