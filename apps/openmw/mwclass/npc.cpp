@@ -694,7 +694,7 @@ namespace MWClass
                 impulseDirection.z() = 0.f;
                 if (impulseDirection.normalize() < 0.001f)
                     impulseDirection = victimNode->getAttitude() * osg::Vec3f(0.f, 1.f, 0.f);
-                const float impactStrength = otherstats.consumeHitReactionStrength();
+                const float impactStrength = otherstats.getHitReactionStrength();
                 const float impulseSpeed = 45.f + 115.f * impactStrength;
                 const osg::Vec3f verticalImpulse(0.f, 0.f, 8.f * impactStrength);
                 MWBase::Environment::get().getWorld()->applyMeleeHitImpulse(
