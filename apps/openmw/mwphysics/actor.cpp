@@ -30,6 +30,8 @@ namespace MWPhysics
         , mStuckFrames(0)
         , mLastStuckPosition{ 0, 0, 0 }
         , mForce(0.f, 0.f, 0.f)
+        , mMeleeHitImpulseVelocity(0.f, 0.f, 0.f)
+        , mPendingMeleeHitImpulse(0.f, 0.f, 0.f)
         , mOnGround(ptr.getClass().getCreatureStats(ptr).getFallHeight() == 0)
         , mOnSlope(false)
         , mInternalCollisionMode(true)
@@ -279,6 +281,32 @@ namespace MWPhysics
     void Actor::setInertialForce(const osg::Vec3f& force)
     {
         mForce = force;
+    }
+
+    osg::Vec3f Actor::getMeleeHitImpulseVelocity() const
+    {
+        std::scoped_lock lock(mPositionMutex);
+        return mMeleeHitImpulseVelocity;
+    }
+
+    osg::Vec3f Actor::consumePendingMeleeHitImpulse()
+    {
+        std::scoped_lock lock(mPositionMutex);
+        const osg::Vec3f impulse = mPendingMeleeHitImpulse;
+        mPendingMeleeHitImpulse.set(0.f, 0.f, 0.f);
+        return impulse;
+    }
+
+    void Actor::addMeleeHitImpulse(const osg::Vec3f& velocity)
+    {
+        std::scoped_lock lock(mPositionMutex);
+        mPendingMeleeHitImpulse += velocity;
+    }
+
+    void Actor::setMeleeHitImpulseVelocity(const osg::Vec3f& velocity)
+    {
+        std::scoped_lock lock(mPositionMutex);
+        mMeleeHitImpulseVelocity = velocity;
     }
 
     void Actor::setOnGround(bool grounded)

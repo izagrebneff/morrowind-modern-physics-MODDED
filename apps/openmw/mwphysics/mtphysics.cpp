@@ -441,6 +441,7 @@ namespace
                     // Publish only after a completed step; preserve frame-to-frame
                     // Brutal momentum without touching the existing gravity state.
                     actor->setBrutalLocomotionVelocity(frameData.mBrutalLocomotionVelocity);
+                    actor->setMeleeHitImpulseVelocity(frameData.mMeleeHitImpulseVelocity);
                 }
             }
             void operator()(MWPhysics::ProjectileSimulation& sim) const

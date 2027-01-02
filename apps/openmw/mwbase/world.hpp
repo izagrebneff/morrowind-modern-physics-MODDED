@@ -345,6 +345,7 @@ namespace MWBase
         /// Apply one physical hit to the nearest corpse touched by the actual sampled weapon sweep.
         virtual bool strikeRagdollsAlongMeleeSweep(
             const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& impulse) = 0;
+        virtual bool applyMeleeHitImpulse(const MWWorld::Ptr& actor, const osg::Vec3f& velocity) = 0;
         /// Apply the same sampled weapon sweep to nearby simulated loose items.
         virtual bool strikeDynamicObjectsAlongMeleeSweep(
             const std::vector<std::pair<osg::Vec3f, osg::Vec3f>>& segments, const osg::Vec3f& velocityChange,

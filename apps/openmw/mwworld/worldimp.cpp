@@ -1505,6 +1505,13 @@ namespace MWWorld
         return mPhysics->getRagdollBonePoses(actor);
     }
 
+    bool World::applyMeleeHitImpulse(const MWWorld::Ptr& actor, const osg::Vec3f& velocity)
+    {
+        if (actor.isEmpty() || !actor.getClass().isActor())
+            return false;
+        return mPhysics->applyMeleeHitImpulse(actor, velocity);
+    }
+
     bool World::makeRagdoll(const MWWorld::Ptr& actor, const osg::Vec3f& kick, bool allowOnePiece, bool atRest)
     {
         if (!makeRagdollBody(actor, kick, allowOnePiece))
