@@ -416,6 +416,15 @@ namespace MWMechanics
                 mHitReactionYawRadians = -side * (0.07f + 0.20f * impactStrength);
                 mHitReactionTime = 0.18f + 0.16f * impactStrength;
             }
+
+            // A very heavy damaging melee impact can break the actor's balance.
+            // Reuse the existing knockdown animation/state instead of inventing a
+            // parallel animation path. Ordinary hits remain on the hit-recovery path.
+            if (!knockout && impactStrength >= 0.92f)
+            {
+                stats.setKnockedDown(true);
+                knockdown = true;
+            }
         }
         bool isSwimming = world->isSwimming(mPtr);
 
